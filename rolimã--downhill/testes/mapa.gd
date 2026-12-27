@@ -40,6 +40,15 @@ func _rodar() -> void:
 		for q in a.linha.pontos:
 			ponto.call(q, 1.2, Color.ORANGE)
 		print("%s: %d m, fora da rua de %d a %d, economiza %d m" % [a.nome, a.linha.comprimento, a.solto_de, a.solto_ate, a.economia()])
+		# Fora das duas portas, o atalho nao pode encostar em nenhum trecho da rua
+		for i in range(a.solto_de + 9, a.solto_ate - 8):
+			for k in range(0, p.size(), 2):
+				var q := a.linha.pontos[i]
+				var folga := Vector2(p[k].x - q.x, p[k].z - q.z).length() - (pista.tracado.larguras[k] + a.linha.larguras[i]) * 0.5
+				if folga < 2.0:
+					print("CRUZA: %s, metro %d, a %.1f m da rua no metro %d" % [a.nome, i, folga, k])
+					falhas += 1
+					break
 	for o in pista.obstaculos:
 		ponto.call(o.pos, o.raio, Color.BLACK)
 	for o in pista.buracos:

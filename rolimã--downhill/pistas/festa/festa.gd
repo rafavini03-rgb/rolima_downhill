@@ -53,7 +53,7 @@ func _descrever() -> void:
 	])
 	metro_chegada = tracado.comprimento - 100.0
 	abrir_atalho("Túnel da Quadrilha", 143, 357, 3.6, &"terra")
-	abrir_atalho("Beco do Forró", 676, 858, 3.4, &"asfalto")
+	abrir_atalho("Beco do Forró", 664, 830, 3.4, &"asfalto")
 
 
 func _enfeitar() -> void:

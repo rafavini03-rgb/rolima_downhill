@@ -8,8 +8,8 @@ const PISTAS := {
 	"serra": {"nome": "Serra", "texto": "Neblina, cotovelos e guard-rail.", "medalhas": [59.0, 68.0, 78.0], "som": "serra", "musica": "viola", "dificil": 3},
 	"centro": {"nome": "Centro Histórico", "texto": "Paralelepípedo, casarões e becos.", "medalhas": [59.0, 70.0, 80.0], "som": "centro", "musica": "samba", "dificil": 2},
 	"orla": {"nome": "Orla", "texto": "Do morro à praia. A areia freia.", "medalhas": [55.0, 65.0, 75.0], "som": "orla", "musica": "samba", "dificil": 2},
-	"fazenda": {"nome": "Fazenda", "texto": "Terra, lama, porteiras e galinhas.", "medalhas": [61.0, 71.0, 81.0], "som": "fazenda", "musica": "viola", "dificil": 2},
-	"festa": {"nome": "Festa Junina", "texto": "Noite, bandeirinhas, barracas e fogueira.", "medalhas": [54.0, 61.0, 71.0], "som": "festa", "musica": "quadrilha", "dificil": 2},
+	"fazenda": {"nome": "Fazenda", "texto": "Terra, lama, porteiras e galinhas.", "medalhas": [58.0, 70.0, 80.0], "som": "fazenda", "musica": "viola", "dificil": 2},
+	"festa": {"nome": "Festa Junina", "texto": "Noite, bandeirinhas, barracas e fogueira.", "medalhas": [53.0, 62.0, 72.0], "som": "festa", "musica": "quadrilha", "dificil": 2},
 }
 ## Na chuva a descida e mais lenta, e as medalhas acompanham.
 const FATOR_CHUVA := 1.06

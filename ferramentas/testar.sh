@@ -11,9 +11,12 @@ cp "$T/presets" export_presets.cfg
 cd "$T"; ok=0; pids=()
 teste() { local n="$1" r="$2"; shift 2; mkdir -p "dados_$n"; timeout 180 "$GODOT" --headless --fixed-fps 60 --main-pack teste.pck --script "res://testes/$r.gd" -- "$@" --dados="$T/dados_$n" > "$n.txt" 2>&1; }
 PISTAS="ladeira serra centro orla fazenda festa"
+# Duas execucoes seguidas na mesma pasta: o que foi comprado precisa voltar
+teste salvar salvar comprar || ok=1
+teste salvar salvar conferir || ok=1
 teste jogo jogo --auto & pids+=($!)
 teste toque toque --toque --modo=tempo & pids+=($!)
-todos="jogo toque"
+todos="salvar jogo toque"
 # Um bloco por vez, para nao faltar processador no GitHub
 for d in facil medio dificil; do teste "$d" bots "$d" & pids+=($!); todos+=" $d"; done
 for p in "${pids[@]}"; do wait "$p" || ok=1; done; pids=()
@@ -27,7 +30,7 @@ done
 for p in serra centro orla fazenda festa; do teste "bots_$p" bots medio "$p" & pids+=($!); todos+=" bots_$p"; done
 for p in "${pids[@]}"; do wait "$p" || ok=1; done
 for n in $todos; do
-  echo "== $n"; grep -aE "^ok   |FALHA|PERTO|RESULTADO|ousadia" "$n.txt" || true
+  echo "== $n"; grep -aE "^ok   |FALHA|PERTO|CRUZA|RESULTADO|ousadia" "$n.txt" || true
   grep -q "RESULTADO falhas=0\|RESULTADO falhas= 0" "$n.txt" || ok=1
   if grep -a -A3 "SCRIPT ERROR" "$n.txt"; then ok=1; fi
 done

@@ -55,7 +55,7 @@ func _descrever() -> void:
 	])
 	metro_chegada = tracado.comprimento - 100.0
 	abrir_atalho("Milharal", 225, 463, 3.6, &"terra")
-	abrir_atalho("Celeiro", 756, 960, 3.6, &"madeira")
+	abrir_atalho("Celeiro", 737, 906, 3.6, &"madeira")
 
 
 func _enfeitar() -> void:

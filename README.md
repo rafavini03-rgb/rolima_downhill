@@ -6,7 +6,7 @@ O projeto Godot fica em `rolimã--downhill/`.
 
 ## Estado
 
-**0.2.0 pronta para o Rafael aprovar.** Traz telas de escolha, seis mapas, oito pilotos, seis rolimãs, chuva e seis modos. A 0.1.0 está publicada, assinada com a chave definitiva e no launcher.
+**0.2.0 aprovada para publicação em 27/12/2026**, depois de conferir os atalhos e o salvamento das moedas. Traz telas de escolha, seis mapas, oito pilotos, seis rolimãs, chuva e seis modos. A 0.1.0 já estava publicada e no launcher, assinada com a mesma chave.
 
 Falta testar em celular real: FPS, toque com os dedos, inclinação do aparelho e volume dos sons. As pistas novas têm de três a cinco vezes mais triângulos que as da 0.1.0; por isso o celular começa com *Cenário distante* desligado.
 
@@ -22,9 +22,10 @@ Falta testar em celular real: FPS, toque com os dedos, inclinação do aparelho 
 | `testes/jogo.gd` | Todos os modos e telas, recorde, fantasma, pausa, reinício, moedas, compras, teclas e progresso salvo. Use `--auto` |
 | `testes/bots.gd` | Duas corridas de bots na dificuldade e pista pedidas (`medio serra --chuva`): todos precisam chegar |
 | `testes/descida.gd` | Tempo, velocidade e batidas de uma descida em qualquer pista. `--atalhos` entra em todos |
+| `testes/salvar.gd` | Compra em uma execução e confere em outra se moedas e compras voltaram |
 | `testes/toque.gd` | Arranque e direção pelo toque |
 | `testes/toque_menu.gd` | Do menu à largada só com o dedo. Precisa de tela |
-| `testes/mapa.gd` | Trechos que se cruzam, e uma planta vista de cima |
+| `testes/mapa.gd` | Trechos que se cruzam, atalhos que encostam na rua fora das portas, e uma planta vista de cima |
 | `testes/fotos.gd`, `testes/desempenho.gd` | Fotos da tela e FPS. Precisam de tela |
 
 Os roteiros aceitam `--dados=pasta`, para não mexer no seu progresso.
