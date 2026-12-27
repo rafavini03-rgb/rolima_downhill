@@ -41,6 +41,7 @@ func saltar() -> void:
 
 
 func _process(dt: float) -> void:
+	far = Ambiente.alcance
 	if alvo == null:
 		return
 	var c := alvo.carrinho

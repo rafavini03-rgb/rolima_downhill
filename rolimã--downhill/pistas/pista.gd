@@ -11,11 +11,25 @@ var atalhos: Array[Atalho] = []
 ## Tudo o que esta na rua: {pos, raio, s: metro na linha, desvio, atalho: Atalho ou null}.
 var obstaculos: Array[Dictionary] = []  # solidos
 var buracos: Array[Dictionary] = []
-var bichos: Array[Dictionary] = []  # tambem {vai: segundos por travessia, fase, no}
+var bichos: Array[Dictionary] = []  # tambem {tipo, sobra, vai: segundos por travessia, fase, no}
+## Pedacos de chao diferente: {s, m, desvio, largura, piso, atalho}. Poca, lama, areia.
+var manchas: Array[Dictionary] = []
 ## Tempo da corrida. Os bichos dependem so dele, e por isso sao iguais para todos.
 var relogio := 0.0
 var metro_largada := 12.0
 var metro_chegada := 100.0
+
+## Molha a pista: as rodas seguram menos e aparecem pocas.
+var chuva := false
+## A noite as lampadas e janelas ficam acesas.
+var noite := false
+var piso_rua: StringName = &"asfalto"
+## liso, pedras ou terra. So aparencia.
+var desenho_rua := "liso"
+var cor_faixa := Color("f3d36b")
+## mureta, metal ou cerca.
+var borda := "mureta"
+var fios_na_rua := true
 
 var cor_rua := Color("5b5d6b")
 var cor_rua_2 := Color("63667a")
@@ -25,13 +39,16 @@ var cor_mato := Color("7fb04a")
 var paredes := [Color("e8734a"), Color("f2c14e"), Color("5fb3b3"), Color("d95d72"), Color("8cc26f"), Color("6f8fd9"), Color("f1e3c6")]
 
 
-func _init() -> void:
+func _init(com_chuva := false) -> void:
+	chuva = com_chuva
 	_descrever()
 	_construir_rua()
 	for a in atalhos:
 		_construir_atalho(a)
 	_construir_terreno()
 	_enfeitar()
+	if chuva:
+		_empocar()
 
 
 func _descrever() -> void:
@@ -117,6 +134,7 @@ func _construir_rua() -> void:
 	while ini < total - 1:
 		var fim := mini(ini + PEDACO, total - 1)
 		var rua := Malha.new()
+		var visto := Malha.new()
 		var calcada := Malha.new()
 		var mureta := Malha.new()
 		var barreira := Malha.new()
@@ -130,9 +148,10 @@ func _construir_rua() -> void:
 			var cor := cor_rua if (i / 6) % 2 == 0 else cor_rua_2
 			rua.quad(a * Vector3(-la, 0, 0), b * Vector3(-lb, 0, 0), b * Vector3(0, 0, 0), a * Vector3(0, 0, 0), cor)
 			rua.quad(a * Vector3(0, 0, 0), b * Vector3(0, 0, 0), b * Vector3(lb, 0, 0), a * Vector3(la, 0, 0), cor)
+			_desenhar_rua(visto, a, b, la, lb, i)
 			# Faixa tracejada no meio: ajuda a sentir a velocidade
-			if i % 8 < 3:
-				rua.quad(a * Vector3(-0.09, 0.015, 0), b * Vector3(-0.09, 0.015, 0), b * Vector3(0.09, 0.015, 0), a * Vector3(0.09, 0.015, 0), Color("f3d36b"))
+			if cor_faixa.a > 0.0 and i % 8 < 3:
+				visto.quad(a * Vector3(-0.09, 0.015, 0), b * Vector3(-0.09, 0.015, 0), b * Vector3(0.09, 0.015, 0), a * Vector3(0.09, 0.015, 0), cor_faixa)
 			for l: float in [-1.0, 1.0]:
 				var a0 := a * Vector3(l * la, 0, 0)
 				var b0 := b * Vector3(l * lb, 0, 0)
@@ -145,24 +164,82 @@ func _construir_rua() -> void:
 				_faixa(calcada, a1, b1, b2, a2, cor_calcada if (i / 3) % 2 == 0 else cor_calcada.darkened(0.06), l)
 				if _aberto((a2 + b2) * 0.5, i):
 					continue
-				_murar(mureta, barreira, a2, b2, a.basis.x * l, b.basis.x * l, cor_mureta if (i / 4) % 2 == 0 else cor_mureta.darkened(0.08), 0.75, l)
-		rua.colisao(self, Carrinho.CAMADA_CHAO, &"asfalto")
+				_murar(mureta, barreira, a2, b2, a.basis.x * l, b.basis.x * l, cor_mureta if (i / 4) % 2 == 0 else cor_mureta.darkened(0.08), 0.75, l, borda)
+		rua.colisao(self, Carrinho.CAMADA_CHAO, piso_rua)
 		calcada.colisao(self, Carrinho.CAMADA_CHAO, &"calcada")
-		rua.juntar(calcada)
-		rua.instancia(self, false)
+		if desenho_rua == "liso":
+			visto.juntar(rua)
+		visto.juntar(calcada)
+		visto.instancia(self, false)
 		mureta.instancia(self)
 		barreira.colisao(self, Carrinho.CAMADA_PAREDE)
 		ini = fim
 
 
-func _murar(mureta: Malha, barreira: Malha, a: Vector3, b: Vector3, fora_a: Vector3, fora_b: Vector3, cor: Color, altura: float, l: float) -> void:
+## Pedras do calcamento ou sulcos da terra. O asfalto e a propria rua.
+func _desenhar_rua(m: Malha, a: Transform3D, b: Transform3D, la: float, lb: float, i: int) -> void:
+	if desenho_rua == "liso":
+		return
+	var n := 8 if desenho_rua == "pedras" else 6
+	var claro := cor_rua if (i / 6) % 2 == 0 else cor_rua_2
+	for meio in 2:
+		if desenho_rua != "pedras" and meio == 1:
+			break
+		var p := a if meio == 0 else a.interpolate_with(b, 0.5)
+		var q := b if desenho_rua != "pedras" else (a.interpolate_with(b, 0.5) if meio == 0 else b)
+		for k in n:
+			var x0 := -la + 2.0 * la * k / n
+			var x1 := -la + 2.0 * la * (k + 1) / n
+			var y0 := x0 * lb / la
+			var y1 := x1 * lb / la
+			var tom := sin(k * 12.9898 + (i * 2 + meio) * 78.233) * 43758.5453
+			tom -= floorf(tom)
+			var cor := claro.lightened(tom * 0.16) if tom > 0.4 else claro.darkened(0.12 * (1.0 - tom))
+			if desenho_rua == "terra":
+				# Trilhos mais claros onde as rodas passam
+				cor = claro.lightened(0.1 + tom * 0.04) if k == 1 or k == 4 else claro.darkened(tom * 0.07)
+			m.quad(p * Vector3(x0, 0, 0), q * Vector3(y0, 0, 0), q * Vector3(y1, 0, 0), p * Vector3(x1, 0, 0), cor)
+
+
+func _murar(mureta: Malha, barreira: Malha, a: Vector3, b: Vector3, fora_a: Vector3, fora_b: Vector3, cor: Color, altura: float, l: float, tipo := "mureta") -> void:
+	_faixa(barreira, a - Vector3.UP, b - Vector3.UP, b + Vector3.UP * 5, a + Vector3.UP * 5, Color.WHITE, l)
+	if tipo != "mureta":
+		_cercar(mureta, a, b, fora_a, fora_b, l, tipo)
+		return
 	var alto := Vector3.UP * altura
 	fora_a *= 0.3
 	fora_b *= 0.3
 	_faixa(mureta, a, b, b + alto, a + alto, cor, l)
 	_faixa(mureta, a + alto, b + alto, b + alto + fora_b, a + alto + fora_a, cor.lightened(0.2), l)
 	_faixa(mureta, a + alto + fora_a, b + alto + fora_b, b + fora_b - Vector3.UP * 3, a + fora_a - Vector3.UP * 3, cor.darkened(0.15), l)
-	_faixa(barreira, a - Vector3.UP, b - Vector3.UP, b + Vector3.UP * 5, a + Vector3.UP * 5, Color.WHITE, l)
+
+
+## Guard-rail de metal ou cerca de madeira, com o barranco por fora.
+func _cercar(m: Malha, a: Vector3, b: Vector3, fora_a: Vector3, fora_b: Vector3, l: float, tipo: String) -> void:
+	_faixa(m, a, b, b + fora_b * 0.8 - Vector3.UP * 3, a + fora_a * 0.8 - Vector3.UP * 3, cor_mato.darkened(0.15), l)
+	var par := int(floorf(absf(a.x * 3.0 + a.z * 5.0))) % 2 == 0
+	if tipo == "metal":
+		var y0 := Vector3.UP * 0.42
+		var y1 := Vector3.UP * 0.6
+		var y2 := Vector3.UP * 0.78
+		var d0 := fora_a * 0.07
+		var d1 := fora_b * 0.07
+		var c := Color("c4cad4")
+		_faixa(m, a + y0, b + y0, b + y1 + d1, a + y1 + d0, c, l)
+		_faixa(m, a + y1 + d0, b + y1 + d1, b + y2, a + y2, c.lightened(0.25), l)
+		_faixa(m, a + y2 + d0, b + y2 + d1, b + y0 + d1, a + y0 + d0, c.darkened(0.3), l)
+		if par:
+			m.caixa(Transform3D(Basis.IDENTITY, a + d0 * 1.5 - Vector3.UP * 0.3), Vector3(0.1, 1.0, 0.1), c.darkened(0.35))
+			m.caixa(Transform3D(Basis.IDENTITY, a + Vector3.UP * 0.55), Vector3(0.09, 0.1, 0.09), Color("ff8a2a"))
+	else:
+		var c := Color("b98a58") if borda == "cerca" else Color("f1ebdd")
+		for y: float in [0.35, 0.75]:
+			var u := Vector3.UP * y
+			var g := Vector3.UP * 0.13
+			_faixa(m, a + u, b + u, b + u + g, a + u + g, c, l)
+			_faixa(m, a + u + g + fora_a * 0.05, b + u + g + fora_b * 0.05, b + u + fora_b * 0.05, a + u + fora_a * 0.05, c.darkened(0.2), l)
+		if par:
+			m.caixa(Transform3D(Basis.IDENTITY, a + fora_a * 0.06 - Vector3.UP * 0.4), Vector3(0.14, 1.45, 0.14), c.darkened(0.12))
 
 
 ## Guia vermelha por fora das curvas, para a curva ser vista de longe.
@@ -184,9 +261,11 @@ func _construir_atalho(a: Atalho) -> void:
 	var visto := Malha.new()
 	var mureta := Malha.new()
 	var barreira := Malha.new()
-	var claro := Color("b9a184") if a.piso == &"terra" else Color("b3a797")
-	var escuro := claro.darkened(0.1)
-	var muro := Color("c98a5e") if a.piso == &"terra" else Color("9fc3d6")
+	var cores: Array = {&"terra": [Color("b9a184"), Color("c98a5e")], &"areia": [Color("ecd49c"), Color("d9b77a")], &"madeira": [Color("b98a58"), Color("8f6238")],
+		&"pedras": [Color("a59c94"), Color("e6cfa4")]}.get(a.piso, [Color("b3a797"), Color("9fc3d6")])
+	var claro: Color = cores[0]
+	var escuro := claro.darkened(0.16 if a.piso == &"madeira" else 0.1)
+	var muro: Color = cores[1]
 	for i in range(maxi(a.solto_de - 4, 0), mini(a.solto_ate + 4, t.pontos.size() - 1)):
 		var x := t.transformar(i)
 		var y := t.transformar(i + 1)
@@ -212,7 +291,7 @@ func _construir_atalho(a: Atalho) -> void:
 				visto.quad(Vector3(q0.x, meio, q0.z), Vector3(q1.x, meio, q1.z), Vector3(q2.x, meio, q2.z), Vector3(q3.x, meio, q3.z), claro if (i + k) % 2 == 0 else escuro)
 				visto.quad(Vector3(q1.x, meio, q1.z), Vector3(q1.x, baixo, q1.z), Vector3(q2.x, baixo, q2.z), Vector3(q2.x, meio, q2.z), Color("857a6b"))
 		else:
-			visto.quad(p0, p1, p2, p3, claro if (i / 2) % 2 == 0 else escuro)
+			visto.quad(p0, p1, p2, p3, claro if (i if a.piso == &"madeira" else i / 2) % 2 == 0 else escuro)
 		if not solto:
 			continue
 		for l: float in [-1.0, 1.0]:
@@ -221,7 +300,7 @@ func _construir_atalho(a: Atalho) -> void:
 			var q := _na_rua((e0 + e1) * 0.5, a.entra + i if i < t.pontos.size() / 2 else a.sai - (t.pontos.size() - i))
 			if absf(q.y) < tracado.largura_em(q.x) * 0.5 + CALCADA - 0.1:
 				continue
-			_murar(mureta, barreira, e0, e1, x.basis.x * l, y.basis.x * l, muro if (i / 3) % 2 == 0 else muro.darkened(0.07), 1.0, l)
+			_murar(mureta, barreira, e0, e1, x.basis.x * l, y.basis.x * l, muro if (i / 3) % 2 == 0 else muro.darkened(0.07), 1.0, l, "cerca" if a.piso in [&"madeira", &"areia"] else "mureta")
 	liso.colisao(self, Carrinho.CAMADA_CHAO, a.piso)
 	visto.instancia(self, false)
 	mureta.instancia(self)
@@ -249,6 +328,15 @@ func _placa(a: Atalho) -> void:
 
 
 ## Terreno em grade: perto da rua acompanha a altura dela, longe mistura as alturas vizinhas.
+## Altura do mato: a da rua mais perto, com morros por cima. A pista pode mudar.
+func _altura_mato(_x: float, _z: float, rua: float, morro: float) -> float:
+	return rua + morro
+
+
+func _cor_do_mato(_p: Vector3) -> Color:
+	return cor_mato
+
+
 func _construir_terreno() -> void:
 	const CELULA := 7.0
 	const BALDE := 70.0
@@ -292,7 +380,8 @@ func _construir_terreno() -> void:
 				alturas[iz * (nx + 1) + ix] = NAN
 				continue
 			var longe := clampf((sqrt(menor) - 14.0) / 45.0, 0.0, 1.0)
-			alturas[iz * (nx + 1) + ix] = soma / pesos - 1.7 + ruido.get_noise_2d(x, z) * 22.0 * longe
+			alturas[iz * (nx + 1) + ix] = _altura_mato(x, z, soma / pesos - 1.7, ruido.get_noise_2d(x, z) * 22.0 * longe)
+	_mato = {"alturas": alturas, "nx": nx, "nz": nz, "canto": caixa.position, "celula": CELULA}
 	var bloco := 14
 	for bz in range(0, nz, bloco):
 		for bx in range(0, nx, bloco):
@@ -308,11 +397,29 @@ func _construir_terreno() -> void:
 					if falta:
 						continue
 					var tom := 0.10 * ruido.get_noise_2d(ix * 90.0, iz * 90.0)
-					var cor := cor_mato.lightened(tom) if tom > 0.0 else cor_mato.darkened(-tom)
+					var base := _cor_do_mato(p[0])
+					var cor := base.lightened(tom) if tom > 0.0 else base.darkened(-tom)
 					m.tri(p[0], p[1], p[2], cor)
 					m.tri(p[0], p[2], p[3], cor.darkened(0.03))
 			if not m.vazia():
 				m.instancia(self, false)
+
+
+var _mato := {}
+
+
+## Desce t ate o mato, para bicho, moita e milho nao ficarem no ar longe da rua.
+func no_mato(t: Transform3D) -> Transform3D:
+	var x: float = (t.origin.x - _mato.canto.x) / _mato.celula
+	var z: float = (t.origin.z - _mato.canto.z) / _mato.celula
+	var ix := clampi(int(x), 0, _mato.nx - 1)
+	var iz := clampi(int(z), 0, _mato.nz - 1)
+	var h: PackedFloat32Array = _mato.alturas
+	var n: int = _mato.nx + 1
+	var y := lerpf(lerpf(h[iz * n + ix], h[iz * n + ix + 1], x - ix), lerpf(h[(iz + 1) * n + ix], h[(iz + 1) * n + ix + 1], x - ix), z - iz)
+	if not is_nan(y):
+		t.origin.y = y - 0.05
+	return t
 
 
 # --- Pecas para montar uma pista ---
@@ -366,37 +473,64 @@ func rampa(s: float, desvio: float, largura: float, m: float, altura: float) -> 
 	topo.instancia(self)
 
 
-func pneus(s: float, desvio: float, atalho: Atalho = null) -> void:
-	var t := obstaculo(s, desvio, 0.5, 1.2, atalho)
+## Obstaculo com modelo pronto. Os tipos estao em Modelos.OBSTACULOS.
+func objeto(tipo: String, s: float, desvio: float, atalho: Atalho = null, giro := 0.0) -> void:
+	var d: Array = Modelos.OBSTACULOS[tipo]
+	var t := obstaculo(s, desvio, d[0], d[1], atalho)
 	var m := Malha.new()
-	for i in 3:
-		m.cilindro(t.translated_local(Vector3(0, 0.38 * i, 0)), 0.5, 0.5, 0.33, Color("2c2d36") if i != 1 else Color("f4f1e8"), 10)
+	Modelos.obstaculo(m, tipo, t * Transform3D(Basis(Vector3.UP, giro), Vector3.ZERO))
 	m.instancia(self)
+
+
+## Varios de uma vez: [[tipo, metro, desvio], ...].
+func objetos(lista: Array, atalho: Atalho = null) -> void:
+	for o: Array in lista:
+		var s: float = o[1] if atalho == null else o[1] * atalho.linha.comprimento
+		objeto(o[0], s, o[2], atalho, s * 1.7)
+
+
+func pneus(s: float, desvio: float, atalho: Atalho = null) -> void:
+	objeto("pneus", s, desvio, atalho)
 
 
 ## Carro parado junto da guia.
-func carro(s: float, lado: float, cor: Color, perua := false) -> void:
+func carro(s: float, lado: float, cor: Color, tipo := "sedan") -> void:
 	var desvio := lado * (tracado.largura_em(s) * 0.5 - 1.05)
 	for d: float in [-1.25, 0.0, 1.25]:
 		obstaculo(s + d, desvio, 0.85, 1.6)
-	var t := _onde(s, desvio, null)
 	var m := Malha.new()
-	var vidro := Color("9fd3e6")
-	m.caixa(t.translated_local(Vector3(0, 0.3, 0)), Vector3(1.65, 0.62, 3.9), cor, 0.96)
-	if perua:
-		m.caixa(t.translated_local(Vector3(0, 0.92, 0.05)), Vector3(1.6, 0.85, 3.7), Color("f4efe4"), 0.9)
-		m.caixa(t.translated_local(Vector3(0, 1.05, 0.05)), Vector3(1.64, 0.42, 3.0), vidro, 0.96)
-		m.caixa(t.translated_local(Vector3(0, 1.05, 1.86)), Vector3(1.2, 0.45, 0.1), vidro)
-	else:
-		m.caixa(t.translated_local(Vector3(0, 0.92, 0.2)), Vector3(1.5, 0.6, 2.1), vidro, 0.78)
-		m.caixa(t.translated_local(Vector3(0, 1.5, 0.2)), Vector3(1.2, 0.07, 1.65), cor)
-	for x: float in [-0.55, 0.55]:
-		m.caixa(t.translated_local(Vector3(x, 0.55, 1.93)), Vector3(0.3, 0.2, 0.08), Color("e23030"))
-		m.caixa(t.translated_local(Vector3(x, 0.55, -1.93)), Vector3(0.3, 0.2, 0.08), Color("fff2b0"))
-	for x: float in [-0.75, 0.75]:
-		for z: float in [-1.2, 1.2]:
-			m.cilindro(t * Transform3D(Basis(Vector3.BACK, PI / 2), Vector3(x + 0.12, 0.34, z)), 0.34, 0.34, 0.24, Color("23242c"), 9)
+	Modelos.carro(m, tipo, _onde(s, desvio, null), cor)
 	m.instancia(self)
+
+
+## Mancha oval no chao, que muda o piso para quem passa por cima.
+func mancha(s: float, desvio: float, largura: float, m: float, piso: StringName, atalho: Atalho = null) -> void:
+	manchas.append({"s": s, "m": m, "desvio": desvio, "largura": largura, "piso": piso, "atalho": atalho})
+	var cores: Array = {&"poca": [Color("6f9fc4"), Color("a9d3e8")], &"lama": [Color("5f3f28"), Color("7a5334")], &"areia": [Color("ecd49c"), Color("f6e3b4")]}[piso]
+	var v := Malha.new()
+	var n := maxi(int(m), 4)
+	for camada in 2:
+		var e := 1.0 if camada == 0 else 0.68
+		var h := 0.022 + camada * 0.012
+		for i in n:
+			var p: Array[Vector3] = []
+			for par: Vector2 in [Vector2(i, -1), Vector2(i + 1, -1), Vector2(i + 1, 1), Vector2(i, 1)]:
+				var u := par.x / n * 2.0 - 1.0
+				var torto := 1.0 + 0.16 * sin(par.x * 2.3 + par.y * 1.7 + s)
+				var t := _onde(s + u * m * 0.5 * e, desvio + par.y * largura * 0.5 * e * sqrt(maxf(1.0 - u * u, 0.0)) * torto, atalho)
+				p.append(t.origin + t.basis.y * h)
+			v.quad(p[0], p[1], p[2], p[3], cores[camada])
+	v.instancia(self, false)
+
+
+func _empocar() -> void:
+	var sorte := RandomNumberGenerator.new()
+	sorte.seed = 77
+	var s := 60.0
+	while s < metro_chegada - 20.0:
+		var meia := tracado.largura_em(s) * 0.5 - 1.2
+		mancha(s, sorte.randf_range(-meia, meia), sorte.randf_range(1.8, 3.0), sorte.randf_range(3.0, 6.0), &"poca")
+		s += sorte.randf_range(45.0, 95.0)
 
 
 func buraco(s: float, desvio: float, raio := 0.75, atalho: Atalho = null) -> void:
@@ -415,21 +549,24 @@ func buraco(s: float, desvio: float, raio := 0.75, atalho: Atalho = null) -> voi
 	m.instancia(self, false)
 
 
-## Cachorro que atravessa a rua de um lado para o outro.
+const BICHOS := {
+	"cachorro": {"raio": 0.55, "sobra": 0.72}, "gato": {"raio": 0.4, "sobra": 0.8}, "galinha": {"raio": 0.35, "sobra": 0.86},
+	"vaca": {"raio": 1.0, "sobra": 0.45}, "capivara": {"raio": 0.6, "sobra": 0.65}, "caranguejo": {"raio": 0.4, "sobra": 0.86},
+}
+
+
 func cachorro(s: float, vai: float, fase: float, cor: Color) -> void:
+	bicho("cachorro", s, vai, fase, cor)
+
+
+## Bicho que atravessa a rua de um lado para o outro.
+func bicho(tipo: String, s: float, vai: float, fase: float, cor: Color) -> void:
 	var no := Node3D.new()
 	add_child(no)
 	var m := Malha.new()
-	m.caixa(Transform3D(Basis.IDENTITY, Vector3(0, 0.28, 0)), Vector3(0.28, 0.3, 0.72), cor)
-	m.caixa(Transform3D(Basis.IDENTITY, Vector3(0, 0.5, -0.46)), Vector3(0.26, 0.27, 0.28), cor.lightened(0.1))
-	m.caixa(Transform3D(Basis.IDENTITY, Vector3(0, 0.52, -0.66)), Vector3(0.14, 0.13, 0.18), Color("3a2a20"))
-	for x: float in [-0.1, 0.1]:
-		m.caixa(Transform3D(Basis.IDENTITY, Vector3(x, 0.76, -0.42)), Vector3(0.08, 0.13, 0.06), cor.darkened(0.3), 0.5)
-		for z: float in [-0.27, 0.27]:
-			m.caixa(Transform3D(Basis.IDENTITY, Vector3(x, 0, z)), Vector3(0.08, 0.3, 0.09), cor.darkened(0.15))
-	m.caixa(Transform3D(Basis(Vector3.RIGHT, 0.7), Vector3(0, 0.5, 0.36)), Vector3(0.07, 0.3, 0.07), cor)
+	Modelos.bicho(m, tipo, cor)
 	m.instancia(no)
-	bichos.append({"s": s, "raio": 0.4, "desvio": 0.0, "atalho": null, "vai": vai, "fase": fase, "no": no})
+	bichos.append({"tipo": tipo, "s": s, "raio": BICHOS[tipo].raio, "sobra": BICHOS[tipo].sobra, "desvio": 0.0, "atalho": null, "vai": vai, "fase": fase, "no": no})
 
 
 func lugar_bicho(b: Dictionary, t: float) -> Vector3:
@@ -451,7 +588,8 @@ func _process(_dt: float) -> void:
 		var q := _passeio(b, relogio)
 		var t := _onde(b.s, q.x, null)
 		if q.y != 0.0:
-			b.no.basis = Basis(Vector3.UP, tracado.rumo_em(b.s) - q.y * PI / 2)
+			# Caranguejo anda de lado
+			b.no.basis = Basis(Vector3.UP, tracado.rumo_em(b.s) - (0.0 if b.tipo == "caranguejo" else q.y * PI / 2))
 			t.origin.y += absf(sin(relogio * 11.0)) * 0.12
 		b.no.position = t.origin
 
@@ -469,15 +607,19 @@ func portico(s: float, cor: Color) -> void:
 	m.instancia(self)
 
 
-## Casas, arvores e postes dos dois lados, em uma ou mais fileiras.
+## Enche os dois lados da rua, em uma ou mais fileiras. O que entra em cada lugar vem de _lote().
 func vizinhanca(semente: int, fileiras := 1) -> void:
 	var sorte := RandomNumberGenerator.new()
 	sorte.seed = semente
 	var m := Malha.new()
 	var fios := Malha.new()
+	var luz := Malha.new()
+	luz.acesa = true
 	var s := 6.0
 	var quantas := 0
 	var ocupado: Array[Vector3] = []  # x, z, raio
+	for v in reservados:
+		ocupado.append(v)
 	var ultimo := {}
 	while s < tracado.comprimento - 10.0:
 		for l: float in [-1.0, 1.0]:
@@ -490,30 +632,66 @@ func vizinhanca(semente: int, fileiras := 1) -> void:
 				if not _livre(reto.origin, tam.x * 0.5 + 2.2, ocupado):
 					continue
 				ocupado.append(Vector3(reto.origin.x, reto.origin.z, tam.x * 0.5))
-				if sorte.randf() < 0.7:
-					_casa(m, reto, tam, paredes[sorte.randi() % paredes.size()], l, sorte)
-				else:
-					_arvore(m, reto, sorte.randf_range(0.8, 1.4))
+				# A frente de tudo olha para a rua, que fica no lado -l
+				_lote(m, luz if noite else null, reto, tam, -l, f, sorte)
 		if quantas % 3 == 0:
 			var l2 := 1.0 if (quantas / 3) % 2 == 0 else -1.0
 			var tp := tracado.transformar(s + 6.0)
 			var p := Transform3D(Basis(Vector3.UP, tracado.rumo_em(s)), tp.origin + tp.basis.x * l2 * (tracado.largura_em(s) * 0.5 + CALCADA - 0.35))
 			if not _aberto(p.origin, int(s + 6.0)):
-				_poste(m, p, l2)
+				_beira(m, luz if noite else null, p, l2, sorte)
 				var ponta := p * Vector3(-l2 * 0.5, 5.9, 0)
-				if ultimo.has("p") and ultimo.p.distance_to(ponta) < 50.0:
+				if fios_na_rua and ultimo.has("p") and ultimo.p.distance_to(ponta) < 50.0:
 					_fio(fios, ultimo.p, ponta)
 				ultimo.p = ponta
 		quantas += 1
 		s += 9.5
 		if quantas % 5 == 0:
-			_soltar(m, fios)
+			_soltar(m, fios, luz)
 			m = Malha.new()
 			fios = Malha.new()
-	_soltar(m, fios)
+			luz = Malha.new()
+			luz.acesa = true
+	_soltar(m, fios, luz)
 
 
-func _soltar(m: Malha, fios: Malha) -> void:
+## Lugares que as casas nao podem ocupar: x, z, raio.
+var reservados: Array[Vector3] = []
+
+
+## Uma construcao grande em lugar escolhido, fora da rua. faz recebe (Malha, Transform3D, lado da rua).
+func marco(s: float, lado: float, longe: float, raio: float, faz: Callable) -> void:
+	var t := tracado.transformar(s)
+	var r := Transform3D(Basis(Vector3.UP, tracado.rumo_em(s)), t.origin)
+	r.origin += r.basis.x * lado * (tracado.largura_em(s) * 0.5 + CALCADA + longe)
+	if not _livre(r.origin, raio, reservados):
+		push_warning("marco sem lugar no metro %d" % s)
+		return
+	reservados.append(Vector3(r.origin.x, r.origin.z, raio))
+	var m := Malha.new()
+	faz.call(m, r, -lado)
+	m.instancia(self)
+
+
+## O que vai em cada terreno ao lado da rua. rua: -1 ou 1, o lado de X em que ela esta.
+func _lote(m: Malha, luz: Malha, t: Transform3D, tam: Vector3, rua: float, _fileira: int, s: RandomNumberGenerator) -> void:
+	var x := s.randf()
+	if x < 0.66:
+		Modelos.casa(m, t, tam, paredes[s.randi() % paredes.size()], rua, s, luz)
+	elif x < 0.72:
+		Modelos.boteco(m, t, tam, paredes[s.randi() % paredes.size()], rua, s)
+	else:
+		Modelos.planta(m, ["arvore", "ipe", "bananeira"][s.randi() % 3], no_mato(t), s.randf_range(0.8, 1.3))
+
+
+## O que se repete na beira da calcada.
+func _beira(m: Malha, luz: Malha, t: Transform3D, lado: float, _s: RandomNumberGenerator) -> void:
+	Modelos.poste(m, t, lado, luz)
+
+
+func _soltar(m: Malha, fios: Malha, luz: Malha) -> void:
+	if not luz.vazia():
+		luz.instancia(self, false)
 	if not m.vazia():
 		m.instancia(self)
 	if not fios.vazia():
@@ -548,34 +726,6 @@ func _livre(p: Vector3, folga: float, ocupado: Array[Vector3] = []) -> bool:
 	return true
 
 
-func _casa(m: Malha, t: Transform3D, tam: Vector3, cor: Color, lado: float, sorte: RandomNumberGenerator) -> void:
-	m.caixa(t.translated_local(Vector3(0, -5, 0)), tam + Vector3(0, 5, 0), cor)
-	var frente := -lado * (tam.x * 0.5)
-	if sorte.randf() < 0.35:
-		# Laje com caixa-d'agua
-		m.caixa(t.translated_local(Vector3(0, tam.y, 0)), Vector3(tam.x + 0.4, 0.25, tam.z + 0.4), Color("b9b2a6"))
-		m.cilindro(t.translated_local(Vector3(0.6, tam.y + 0.25, 1.0)), 0.6, 0.75, 1.0, Color("2f7fd0"), 9)
-	else:
-		m.caixa(t.translated_local(Vector3(0, tam.y, 0)), Vector3(tam.x + 0.6, 1.5, tam.z + 0.6), Color("b5512f"), 0.35)
-	m.caixa(t.translated_local(Vector3(frente, 0, 1.2)), Vector3(0.16, 2.3, 1.1), Color("5a3a2a"))
-	m.caixa(t.translated_local(Vector3(frente, 0, 0)), Vector3(0.1, 0.7, tam.z), cor.darkened(0.25))
-	var y := 1.2
-	while y < tam.y - 1.0:
-		m.caixa(t.translated_local(Vector3(frente, y, -1.3)), Vector3(0.16, 1.1, 1.3), Color("bfe3ef"))
-		y += 2.8
-
-
-func _arvore(m: Malha, t: Transform3D, e: float) -> void:
-	m.cilindro(t.translated_local(Vector3(0, -3, 0)), 0.3 * e, 0.2 * e, 3.0 + 2.4 * e, Color("7a5230"), 6)
-	m.cilindro(t.translated_local(Vector3(0, 2.0 * e, 0)), 1.0 * e, 2.0 * e, 1.3 * e, Color("4f9a4a"), 7)
-	m.cilindro(t.translated_local(Vector3(0, 3.3 * e, 0)), 2.0 * e, 0.7 * e, 1.8 * e, Color("63b055"), 7)
-
-
-func _poste(m: Malha, t: Transform3D, lado: float) -> void:
-	m.cilindro(t.translated_local(Vector3(0, -0.5, 0)), 0.13, 0.09, 6.5, Color("8d8f98"), 6)
-	m.caixa(t.translated_local(Vector3(-lado * 0.7, 5.8, 0)), Vector3(1.4, 0.12, 0.18), Color("6d6f78"))
-
-
 ## Varal atravessado acima de um atalho, com roupas.
 func varal(a: Atalho, s: float) -> void:
 	var t := a.linha.transformar(s)
@@ -595,6 +745,7 @@ func bandeirinhas(s: float) -> void:
 	var t := tracado.transformar(s)
 	var l := tracado.largura_em(s) * 0.5 + CALCADA
 	var m := Malha.new()
+	m.acesa = noite
 	var cores := [Color("ffd23f"), Color("3fa7e0"), Color("e23d5b"), Color("4fbf67")]
 	for i in int(l * 2 / 0.55):
 		var x := -l + i * 0.55

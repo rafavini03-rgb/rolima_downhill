@@ -65,20 +65,20 @@ func _enfeitar() -> void:
 		bandeirinhas(s)
 	rampa(405, -2.0, 3.2, 6.0, 0.9)
 
-	carro(76, 1, Color("3f74c9"))
+	carro(76, 1, Color("3f74c9"), "fusca")
 	carro(132, -1, Color("e2a02d"))
-	carro(212, 1, Color("d9d5cc"), true)
-	carro(300, -1, Color("c23b3b"))
-	carro(425, 1, Color("4fa36b"))
+	carro(212, 1, Color("d9d5cc"), "perua")
+	carro(300, -1, Color("c23b3b"), "fusca")
+	carro(425, 1, Color("4fa36b"), "caminhao")
 	carro(484, -1, Color("8a5bb5"))
-	carro(560, 1, Color("e06a3a"), true)
+	carro(560, 1, Color("e06a3a"), "perua")
 	carro(654, -1, Color("3f74c9"))
-	carro(722, 1, Color("d9d5cc"))
-	carro(885, -1, Color("e2a02d"))
-	carro(1010, 1, Color("4fa36b"), true)
+	carro(722, 1, Color("d9d5cc"), "caminhonete")
+	carro(885, -1, Color("e2a02d"), "fusca")
+	carro(1010, 1, Color("4fa36b"), "perua")
 	carro(1150, 1, Color("c23b3b"))
-	carro(1205, -1, Color("3f74c9"))
-	carro(1310, 1, Color("8a5bb5"))
+	carro(1205, -1, Color("3f74c9"), "caminhonete")
+	carro(1310, 1, Color("8a5bb5"), "fusca")
 
 	for b: Vector2 in [Vector2(108, -1.8), Vector2(160, 1.6), Vector2(225, -1.2), Vector2(318, 1.4), Vector2(380, 2.0), Vector2(462, 0.6), Vector2(550, -1.4), Vector2(700, 0.8), Vector2(775, -0.8), Vector2(792, 1.2), Vector2(905, 1.5), Vector2(970, -1.8), Vector2(1060, 1.0), Vector2(1135, -1.0), Vector2(1225, 1.2), Vector2(1275, -2.0)]:
 		buraco(b.x, b.y)
@@ -87,18 +87,16 @@ func _enfeitar() -> void:
 	cachorro(865, 3.8, 0.5, Color("e6ddcc"))
 	cachorro(1265, 3.2, 1.3, Color("c98d4e"))
 
-	for p: Vector2 in [Vector2(500, 2.2), Vector2(784, 2.2), Vector2(836, -2.4), Vector2(1000, -2.4), Vector2(1172, -2.8)]:
-		pneus(p.x, p.y)
+	bicho("gato", 660, 3.6, 0.4, Color("4a4550"))
+	objetos([["lixo", 500, 2.2], ["cavalete", 784, 2.2], ["pneus", 836, -2.4], ["caixotes", 1000, -2.4], ["moto", 1172, -2.8]])
 
 	var escada := atalhos[0]
-	pneus(escada.linha.comprimento * 0.5, -1.0, escada)
-	pneus(escada.linha.comprimento * 0.7, 1.0, escada)
+	objetos([["vaso", 0.5, -1.0], ["vaso", 0.7, 1.0]], escada)
 	var quintal := atalhos[1]
 	varal(quintal, quintal.linha.comprimento * 0.35)
 	varal(quintal, quintal.linha.comprimento * 0.6)
-	pneus(quintal.linha.comprimento * 0.45, 0.9, quintal)
+	objetos([["barril", 0.45, 0.9]], quintal)
 	buraco(quintal.linha.comprimento * 0.62, -0.6, 0.6, quintal)
 	var viela := atalhos[2]
-	pneus(viela.linha.comprimento * 0.42, 0.8, viela)
-	pneus(viela.linha.comprimento * 0.62, -0.8, viela)
+	objetos([["lixo", 0.42, 0.8], ["caixotes", 0.62, -0.8]], viela)
 	vizinhanca(32, 2)
