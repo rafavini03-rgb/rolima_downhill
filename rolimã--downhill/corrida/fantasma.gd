@@ -18,10 +18,17 @@ func _init(r: Corrida, j: Carrinho) -> void:
 	jogador = j
 	_carrinho.dados = j.dados
 	add_child(_carrinho)
-	_visual = VisualCarrinho.new(_carrinho, Color("9fe8ff"))
+	vestir({})
+	visible = false
+
+
+## Troca a aparencia pela de quem fez a melhor descida.
+func vestir(aparencia: Dictionary) -> void:
+	if _visual:
+		_visual.queue_free()
+	_visual = VisualCarrinho.new(_carrinho, aparencia)
 	_visual.virar_fantasma()
 	add_child(_visual)
-	visible = false
 
 
 func reiniciar() -> void:

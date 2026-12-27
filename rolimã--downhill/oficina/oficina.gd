@@ -39,7 +39,11 @@ static func meus_niveis() -> Dictionary:
 
 
 static func meu_carrinho() -> DadosCarrinho:
-	return montar(load("res://carrinho/tabua.tres"), meus_niveis())
+	return CatalogoPilotos.ajustar(montar(CatalogoCarrinhos.dados(Progresso.carro()), meus_niveis()), Progresso.piloto())
+
+
+static func minha_aparencia() -> Dictionary:
+	return {"carro": Progresso.carro(), "piloto": Progresso.piloto(), "cor": CORES[Progresso.cor()]}
 
 
 ## Devolve falso se faltam moedas ou se ja esta no maximo.

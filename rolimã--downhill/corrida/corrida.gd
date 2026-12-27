@@ -6,6 +6,7 @@ extends Node3D
 signal mudou_fase
 signal arrancou(piloto: Dictionary, qualidade: int)
 signal chegou(piloto: Dictionary)
+signal saiu(piloto: Dictionary)
 signal reiniciou
 signal passou_tick
 
@@ -20,7 +21,7 @@ const RAIO_CARRINHO := 0.62
 var pista: Pista
 var fase := Fase.CONTAGEM
 var relogio := -CONTAGEM
-var pilotos: Array[Dictionary] = []  # {nome, carrinho, ler, visual, desvio, recuo, largou, toque, segurando, fim, voltas}
+var pilotos: Array[Dictionary] = []  # {nome, carrinho, ler, visual, desvio, recuo, largou, toque, segurando, fim, fora}
 ## Falso enquanto um menu mostra a pista ao fundo.
 var ativa := true
 
@@ -33,16 +34,16 @@ func _init(p: Pista) -> void:
 
 
 ## O campo ler devolve o Comando do tick, venha ele de jogador, bot ou rede.
-func entrar(nome: String, dados: DadosCarrinho, cor: Color, desvio := 0.0, visivel := true, recuo := 0.0, camisa := Color("f7d038")) -> Dictionary:
+func entrar(nome: String, dados: DadosCarrinho, aparencia := {}, desvio := 0.0, visivel := true, recuo := 0.0) -> Dictionary:
 	var c := Carrinho.new()
 	c.dados = dados
 	c.pista = pista
 	add_child(c)
 	var parado := Comando.new()
 	var p := {"nome": nome, "carrinho": c, "ler": func() -> Comando: return parado, "visual": null, "desvio": desvio, "recuo": recuo,
-		"largou": false, "toque": INF, "segurando": true, "fim": -1.0}
+		"largou": false, "toque": INF, "segurando": true, "fim": -1.0, "fora": -1.0, "aparencia": aparencia}
 	if visivel:
-		p.visual = VisualCarrinho.new(c, cor, camisa)
+		p.visual = VisualCarrinho.new(c, aparencia)
 		add_child(p.visual)
 	pilotos.append(p)
 	_ordem.append(p)
@@ -54,18 +55,37 @@ func entrar(nome: String, dados: DadosCarrinho, cor: Color, desvio := 0.0, visiv
 func esvaziar() -> void:
 	pilotos.clear()
 	_ordem.clear()
-	for c in passou_tick.get_connections() + chegou.get_connections() + arrancou.get_connections() + reiniciou.get_connections() + mudou_fase.get_connections():
+	for c in passou_tick.get_connections() + chegou.get_connections() + saiu.get_connections() + arrancou.get_connections() + reiniciou.get_connections() + mudou_fase.get_connections():
 		c.signal.disconnect(c.callable)
 	for n in get_children():
 		if n != pista:
 			n.queue_free()
 
 
-func repintar(p: Dictionary, cor: Color) -> void:
-	p.visual.queue_free()
-	p.visual = VisualCarrinho.new(p.carrinho, cor)
-	add_child(p.visual)
-	p.visual.saltar()
+func _process(_dt: float) -> void:
+	# Quem cola na traseira do jogador some por um instante, para nao tapar a vista
+	var cam := get_viewport().get_camera_3d() as CameraCorrida
+	if cam == null or cam.passeio:
+		return
+	for p in pilotos:
+		if p.visual and p != pilotos[0]:
+			var d: Vector3 = p.visual.global_position + Vector3.UP * 0.5 - cam.global_position
+			p.visual.visible = p.fora < 0.0 and (d.length() > 2.6 or d.dot(-cam.global_basis.z) < -1.0)
+
+
+## Tira alguem da disputa no meio da corrida.
+func eliminar(p: Dictionary) -> void:
+	p.fora = relogio
+	if p.visual:
+		p.visual.visible = false
+	saiu.emit(p)
+
+
+## Da a corrida por terminada para o jogador, onde ele estiver.
+func encerrar() -> void:
+	if pilotos[0].fim < 0.0:
+		pilotos[0].fim = relogio
+		chegou.emit(pilotos[0])
 
 
 func reiniciar() -> void:
@@ -81,11 +101,13 @@ func reiniciar() -> void:
 func _posicionar(p: Dictionary) -> void:
 	p.carrinho.reiniciar(pista.metro_largada - p.recuo, p.desvio)
 	if p.visual:
+		p.visual.visible = true
 		p.visual.saltar()
 	p.largou = false
 	p.toque = INF
 	p.segurando = true
 	p.fim = -1.0
+	p.fora = -1.0
 
 
 func _physics_process(dt: float) -> void:
@@ -98,6 +120,8 @@ func _physics_process(dt: float) -> void:
 		mudou_fase.emit()
 	_ver_vacuo()
 	for p in pilotos:
+		if p.fora >= 0.0:
+			continue
 		var c: Comando = p.ler.call()
 		if p.fim >= 0.0:
 			# Quem chegou freia sozinho na area de escape
@@ -113,11 +137,11 @@ func _physics_process(dt: float) -> void:
 	for p in pilotos:
 		if p.visual:
 			p.visual.registrar()
-		if p.fim < 0.0 and p.carrinho.progresso >= pista.metro_chegada:
+		if p.fim < 0.0 and p.fora < 0.0 and p.carrinho.progresso >= pista.metro_chegada:
 			p.fim = relogio
 			chegou.emit(p)
 	passou_tick.emit()
-	if fase == Fase.CORRENDO and pilotos.size() > 0 and pilotos[0].fim >= 0.0:
+	if fase == Fase.CORRENDO and pilotos.size() > 0 and (pilotos[0].fim >= 0.0 or pilotos[0].fora >= 0.0):
 		fase = Fase.FIM
 		mudou_fase.emit()
 
@@ -146,7 +170,7 @@ func _ver_vacuo() -> void:
 		if c.estado == Carrinho.Estado.CORRENDO and c.rapidez() > 8.0:
 			var f := c.frente()
 			for o in pilotos:
-				if o == p or o.carrinho.estado != Carrinho.Estado.CORRENDO:
+				if o == p or o.fora >= 0.0 or o.carrinho.estado != Carrinho.Estado.CORRENDO:
 					continue
 				var v: Vector3 = o.carrinho.global_position - c.global_position
 				var longe := v.dot(f)
@@ -160,6 +184,8 @@ func _ver_encontroes() -> void:
 		var a: Carrinho = pilotos[i].carrinho
 		for j in range(i + 1, pilotos.size()):
 			var b: Carrinho = pilotos[j].carrinho
+			if pilotos[i].fora >= 0.0 or pilotos[j].fora >= 0.0:
+				continue
 			var d := b.global_position - a.global_position
 			if absf(d.y) > 1.2:
 				continue
@@ -180,9 +206,12 @@ func _ver_encontroes() -> void:
 					b.bateu.emit(forca, b.global_position)
 
 
-## Do primeiro ao ultimo. Quem chegou vale pelo tempo, quem corre vale pelo progresso.
+## Do primeiro ao ultimo. Quem chegou vale pelo tempo, quem corre vale pelo progresso, e quem
+## saiu fica atras de todos, com o ultimo a sair na frente.
 func ordem() -> Array[Dictionary]:
 	_ordem.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if a.fora >= 0.0 or b.fora >= 0.0:
+			return b.fora >= 0.0 and (a.fora < 0.0 or a.fora > b.fora)
 		if a.fim >= 0.0 and b.fim >= 0.0:
 			return a.fim < b.fim
 		if a.fim >= 0.0 or b.fim >= 0.0:
