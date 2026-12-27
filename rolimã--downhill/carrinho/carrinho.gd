@@ -21,6 +21,8 @@ const RODAS: Array[Vector2] = [Vector2(-0.38, 0.6), Vector2(0.38, 0.6), Vector2(
 const TOLERANCIA_CHAO := 0.012
 ## Tempo sem tocar o chao em que ainda da para dirigir. Evita perder o controle em trepidacao.
 const FOLGA_AR := 0.12
+## Maior angulo entre o carrinho e a pista. Ninguem fica virado para cima da ladeira.
+const DESVIO_MAXIMO := 1.25
 const TEMPO_TOMBO := 2.5
 const MAX_PECAS := 3
 const PISOS := {
@@ -132,6 +134,9 @@ func simular(c: Comando, dt: float) -> void:
 			_pilotar(c, dt)
 	_mover(dt)
 	_atualizar_progresso()
+	if estado == Estado.CORRENDO:
+		var reto := pista.tracado.rumo_em(progresso)
+		rumo = reto + clampf(wrapf(rumo - reto, -PI, PI), -DESVIO_MAXIMO, DESVIO_MAXIMO)
 	if estado == Estado.CORRENDO:
 		_ver_raspoes()
 

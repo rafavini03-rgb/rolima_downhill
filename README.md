@@ -25,6 +25,7 @@ O projeto Godot fica em `rolimã--downhill/`.
 - Controle: analógico esquerdo vira, direito joga o peso, gatilho esquerdo freia, direito abaixa, X empurra, Y recomeça.
 - Toque no PC: `-- --toque`. Piloto automático desde a largada: `-- --auto`. Com um tombo no meio: `-- --auto --tombo`.
 - Teste automático: `godot --headless --fixed-fps 60 --path rolimã--downhill --script res://testes/descida.gd`. Mostra tempo, velocidade a cada 50 m, batidas e pousos.
+- Teste do toque: o mesmo comando com `testes/toque.gd` e `-- --toque` no fim.
 - Fotos da tela: `testes/fotos.gd`.
 
 ## Onde fica cada coisa
@@ -44,6 +45,7 @@ O projeto Godot fica em `rolimã--downhill/`.
 - **Física própria, sem `VehicleBody3D`:** quatro raios acham o chão e uma esfera acha as paredes. É previsível, igual para todos e fácil de ajustar nos números de `tabua.tres`.
 - **Aderência com limite:** dentro dele a curva não rouba velocidade. Passando dele, o carrinho escorrega e perde. Inclinar dá até 35% a mais, abaixar tira até 30%.
 - **O corpo acompanha a direção com atraso,** o que resolve o toque sem mais botões. Quem joga o peso antes, com Q e E ou o analógico direito, entra na curva já firme.
+- **O carrinho nunca vira para cima da ladeira:** o ângulo com a pista para em cerca de 70 graus.
 - **Renderizador Compatibility nos dois sistemas:** mais amplo em celulares, e o PC mostra o mesmo visual.
 - **Uma pista nova** herda de `Pista`, descreve o traçado em `_descrever()` e enfeita em `_enfeitar()`.
 - **O "ã" na pasta não atrapalha:** exportação de depuração para Android testada com "ã" no projeto e na saída, e o APK abriu no emulador.
