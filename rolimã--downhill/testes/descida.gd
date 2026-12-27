@@ -1,6 +1,6 @@
 extends SceneTree
 ## Desce uma pista sem tela e mede a fisica.
-## godot --headless --fixed-fps 60 --path . --script res://testes/descida.gd -- 0.95 [--atalhos] [--teste]
+## godot --headless --fixed-fps 60 --path . --script res://testes/descida.gd -- 0.95 [--atalhos] [--teste] [serra] [--chuva]
 ## Cada numero e uma ousadia. --teste usa a pista de teste, --atalhos entra em todos.
 
 func _init() -> void:
@@ -10,12 +10,16 @@ func _init() -> void:
 func _rodar() -> void:
 	var args := OS.get_cmdline_user_args()
 	var falhas := 0
+	var id := "ladeira"
+	for a in args:
+		if CatalogoPistas.PISTAS.has(a):
+			id = a
 	var pedidas := Array(args).filter(func(a: String) -> bool: return a.is_valid_float())
 	for texto: String in (pedidas if pedidas else ["0.7", "0.95"]):
-		var pista: Pista = PistaTeste.new() if args.has("--teste") else CatalogoPistas.criar("ladeira")
+		var pista: Pista = PistaTeste.new() if args.has("--teste") else CatalogoPistas.criar(id, args.has("--chuva"))
 		var r := Corrida.new(pista)
 		root.add_child(r)
-		var p := r.entrar("Piloto", load("res://carrinho/tabua.tres"), Color.RED, 0.0, false)
+		var p := r.entrar("Piloto", CatalogoCarrinhos.dados("tabua"), {}, 0.0, false)
 		var k: Carrinho = p.carrinho
 		var auto := PilotoAuto.new(k, 1)
 		auto.ousadia = texto.to_float()
@@ -44,7 +48,7 @@ func _rodar() -> void:
 			if k.progresso > prox:
 				marcas += " %d:%d" % [prox, k.rapidez() * 3.6]
 				prox += 100
-		print("ousadia %s tempo %.2f max %.0f km/h chinelo %.0f%% pecas %d %s atalhos %s" % [texto, p.fim, maxima * 3.6, 100 - k.desgaste * 100, k.pecas_perdidas, n, passou.keys()])
+		print(id, " ousadia %s tempo %.2f max %.0f km/h chinelo %.0f%% pecas %d %s atalhos %s" % [texto, p.fim, maxima * 3.6, 100 - k.desgaste * 100, k.pecas_perdidas, n, passou.keys()])
 		print("   km/h por metro:", marcas)
 		if p.fim < 0.0 or (args.has("--atalhos") and passou.size() < pista.atalhos.size()):
 			falhas += 1

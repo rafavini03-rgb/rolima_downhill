@@ -1,6 +1,6 @@
 extends SceneTree
 ## Corrida so de bots em uma dificuldade. Mede tempos, tombos, atalhos e vacuo.
-## godot --headless --fixed-fps 60 --path . --script res://testes/bots.gd -- medio --dados=C:/tmp/vazia
+## godot --headless --fixed-fps 60 --path . --script res://testes/bots.gd -- medio [serra] [--chuva] --dados=C:/tmp/vazia
 
 func _init() -> void:
 	_rodar.call_deferred()
@@ -8,14 +8,18 @@ func _init() -> void:
 
 func _rodar() -> void:
 	var d := "medio"
+	var id := "ladeira"
 	for a in OS.get_cmdline_user_args():
 		if PilotoAuto.DIFICULDADES.has(a):
 			d = a
+		if CatalogoPistas.PISTAS.has(a):
+			id = a
+	var chuva := OS.get_cmdline_user_args().has("--chuva")
 	seed(11)
 	var falhas := 0
 	var tempos: Array[float] = []
 	for volta in 2:
-		var r := Corrida.new(CatalogoPistas.criar("ladeira"))
+		var r := Corrida.new(CatalogoPistas.criar(id, chuva))
 		root.add_child(r)
 		var m := ModoBots.new()
 		m.corrida = r
@@ -42,7 +46,7 @@ func _rodar() -> void:
 			if p.fim < 0.0:
 				falhas += 1
 				print("FALHA: %s parou no metro %d, a %.1f m/s" % [p.nome, p.carrinho.metro, p.carrinho.rapidez()])
-		print(d, texto, " ", n)
+		print(d, " ", id, texto, " ", n)
 		r.queue_free()
 		await process_frame
 	tempos.sort()

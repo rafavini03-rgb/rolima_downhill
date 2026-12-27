@@ -1,13 +1,19 @@
 extends SceneTree
 ## Confere o tracado: trechos que se cruzam e portas dos atalhos. Grava uma planta vista de cima.
-## godot --headless --path . --script res://testes/mapa.gd -- --pasta=C:/tmp
+## godot --headless --path . --script res://testes/mapa.gd -- serra --pasta=C:/tmp
 
 func _init() -> void:
 	_rodar.call_deferred()
 
 
 func _rodar() -> void:
-	var pista := CatalogoPistas.criar("ladeira")
+	var id := "ladeira"
+	for a in OS.get_cmdline_user_args():
+		if CatalogoPistas.PISTAS.has(a):
+			id = a
+	var antes := Time.get_ticks_msec()
+	var pista := CatalogoPistas.criar(id)
+	print("%s montada em %d ms" % [id, Time.get_ticks_msec() - antes])
 	var p := pista.tracado.pontos
 	var falhas := 0
 	for i in range(0, p.size(), 4):
@@ -28,6 +34,8 @@ func _rodar() -> void:
 		img.fill_rect(Rect2i(int(x.x - r * e), int(x.y - r * e), int(r * 2 * e) + 1, int(r * 2 * e) + 1), c)
 	for i in p.size():
 		ponto.call(p[i], pista.tracado.larguras[i] * 0.4, Color.RED if i % 100 == 0 else Color("44464f"))
+	for o in pista.manchas:
+		ponto.call(pista._onde(o.s, o.desvio, o.atalho).origin, o.largura * 0.5, Color("6fb0ff"))
 	for a in pista.atalhos:
 		for q in a.linha.pontos:
 			ponto.call(q, 1.2, Color.ORANGE)
@@ -38,6 +46,6 @@ func _rodar() -> void:
 		ponto.call(o.pos, o.raio, Color.YELLOW)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--pasta="):
-			img.save_png(a.trim_prefix("--pasta=") + "/planta.png")
+			img.save_png(a.trim_prefix("--pasta=") + "/planta_%s.png" % id)
 	print("comprimento %d m, desce %d m. RESULTADO falhas=%d" % [pista.tracado.comprimento, p[0].y - p[-1].y, falhas])
 	quit(falhas)

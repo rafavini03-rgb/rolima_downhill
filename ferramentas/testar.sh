@@ -10,13 +10,23 @@ sed -i 's/exclude_filter="testes\/\*"/exclude_filter=""/' export_presets.cfg
 cp "$T/presets" export_presets.cfg
 cd "$T"; ok=0; pids=()
 teste() { local n="$1" r="$2"; shift 2; mkdir -p "dados_$n"; timeout 180 "$GODOT" --headless --fixed-fps 60 --main-pack teste.pck --script "res://testes/$r.gd" -- "$@" --dados="$T/dados_$n" > "$n.txt" 2>&1; }
-teste mapa mapa & pids+=($!)
+PISTAS="ladeira serra centro orla fazenda festa"
 teste jogo jogo --auto & pids+=($!)
 teste toque toque --toque --modo=tempo & pids+=($!)
-teste atalhos descida 0.95 --atalhos & pids+=($!)
-for d in facil medio dificil; do teste "$d" bots "$d" & pids+=($!); done
+todos="jogo toque"
+# Um bloco por vez, para nao faltar processador no GitHub
+for d in facil medio dificil; do teste "$d" bots "$d" & pids+=($!); todos+=" $d"; done
+for p in "${pids[@]}"; do wait "$p" || ok=1; done; pids=()
+for p in $PISTAS; do
+  teste "mapa_$p" mapa "$p" & pids+=($!)
+  teste "atalhos_$p" descida 0.95 "$p" --atalhos & pids+=($!)
+  teste "chuva_$p" descida 0.95 "$p" --chuva & pids+=($!)
+  todos+=" mapa_$p atalhos_$p chuva_$p"
+  if [ "$p" = orla ] || [ "$p" = centro ]; then for q in "${pids[@]}"; do wait "$q" || ok=1; done; pids=(); fi
+done
+for p in serra centro orla fazenda festa; do teste "bots_$p" bots medio "$p" & pids+=($!); todos+=" bots_$p"; done
 for p in "${pids[@]}"; do wait "$p" || ok=1; done
-for n in mapa jogo toque atalhos facil medio dificil; do
+for n in $todos; do
   echo "== $n"; grep -aE "^ok   |FALHA|PERTO|RESULTADO|ousadia" "$n.txt" || true
   grep -q "RESULTADO falhas=0\|RESULTADO falhas= 0" "$n.txt" || ok=1
   if grep -a -A3 "SCRIPT ERROR" "$n.txt"; then ok=1; fi

@@ -57,7 +57,7 @@ func _rodar() -> void:
 	var antes := Progresso.moedas()
 	ver(Oficina.comprar("rodas") and Progresso.moedas() == antes - 120, "compra rodas")
 	ver(Oficina.pintar("rosa") and Progresso.cor() == "rosa", "pinta de rosa")
-	ver(Oficina.meu_carrinho().puxada > load("res://carrinho/tabua.tres").puxada, "peca muda o carrinho")
+	ver(Oficina.meu_carrinho().puxada > CatalogoCarrinhos.dados("tabua").puxada, "peca muda o carrinho")
 	Progresso._v = {}
 	ver(Progresso.nivel("rodas") == 1 and Progresso.cor() == "rosa" and absf(Progresso.recorde("ladeira") - t1) < 0.01, "progresso volta do arquivo")
 	ControleJogador.mudar_tecla("frear", KEY_A)
@@ -68,6 +68,39 @@ func _rodar() -> void:
 	j.menu.correr.emit("bots", "facil")
 	ver(j.corrida.pilotos.size() == 6, "seis na largada")
 	ver(await _ate(func() -> bool: return j.menu.tela == "resultado"), "corrida contra bots chega ao resultado")
+	j.menu.sair_da_corrida.emit()
+
+	# Escolhas
+	var tinha := Progresso.moedas()
+	ver(not Progresso.tem_piloto("caramelo") and Progresso.usar_piloto("caramelo") and Progresso.moedas() == tinha - 500, "libera o vira-lata")
+	ver(Progresso.usar_carro("caixote") and Oficina.minha_aparencia().carro == "caixote", "troca de rolima")
+	Progresso._v.moedas = 0
+	ver(not Progresso.usar_carro("tambor") and Progresso.carro() == "caixote", "sem moedas nao libera")
+	for t: String in ["modos", "mapas", "copas", "pilotos", "rolimas", "diario", "oficina"]:
+		j.menu.call(t)
+		ver(j.menu.tela == t and root.gui_get_focus_owner() != null, "tela %s abre com foco" % t)
+
+	# Mapa, chuva e cada modo pela tela
+	Ajustes.mudar("pista", "festa")
+	Ajustes.mudar("chuva", true)
+	j.menu.correr.emit("latas", "")
+	ver(await _ate(func() -> bool: return j.menu.tela == "resultado"), "latinhas chega ao resultado")
+	ver(j.id_pista == "festa" and j.corrida.pista.chuva and j.modo.pontos > 10, "festa na chuva, %d de %d latinhas em %.0f s" % [j.modo.pontos, j.modo.latas.size(), j.modo.tempo])
+	j.menu.correr.emit("eliminacao", "")
+	ver(await _ate(func() -> bool: return j.menu.tela == "resultado"), "eliminacao chega ao resultado")
+	var fora: int = j.corrida.pilotos.filter(func(p: Dictionary) -> bool: return p.fora >= 0.0).size()
+	ver(fora >= 1, "sairam %d, jogador em %d" % [fora, j.corrida.posicao(j.jogador)])
+	Ajustes.mudar("copa", "bairro")
+	j.menu.sair_da_corrida.emit()
+	for e: String in ["ladeira", "centro", "festa"]:
+		j.menu.correr.emit("copa", "")
+		await _ate(func() -> bool: return j.menu.tela == "")
+		ver(await _ate(func() -> bool: return j.menu.tela == "resultado") and j.id_pista == e, "copa em " + e)
+	ver(ModoCopa.atual.is_empty(), "copa termina, trofeu %d" % Progresso.trofeu("bairro"))
+	j.menu.correr.emit("diario", "")
+	ver(await _ate(func() -> bool: return j.menu.tela == "resultado"), "desafio do dia chega ao resultado")
+	var dia := ModoDiario.hoje()
+	ver(j.id_pista == dia.pista and Progresso.recorde("diario_" + dia.data) > 0.0 and ModoDiario.do_dia("2027-01-05") == ModoDiario.do_dia("2027-01-05"), "desafio: %s" % dia)
 	await process_frame
 	print("RESULTADO falhas=", falhas)
 	quit(falhas)
