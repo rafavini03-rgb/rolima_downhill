@@ -6,7 +6,7 @@ O projeto Godot fica em `rolimã--downhill/`.
 
 ## Estado
 
-**0.1.0 completa, esperando o Rafael aprovar.** Ele aprovou a física em 27/12/2026. A Release só sai depois da aprovação.
+**0.1.0 aprovada para publicação em 27/12/2026.** O Rafael pediu para o GitHub montar e lançar a Release. Falta testar em um celular de verdade.
 
 Falta testar em celular real: FPS, toque com os dedos, inclinação do aparelho e volume dos sons.
 
@@ -61,7 +61,7 @@ Os roteiros aceitam `--dados=pasta`, para não mexer no seu progresso.
 
 1. Suba `config/version` em `project.godot` e escreva `NOVIDADES.md`. O `version code` vem do número: 0.1.0 vira 100.
 2. Envie para `main`. O GitHub Actions testa, monta e assina com os Secrets `ANDROID_CHAVE_BASE64` e `ANDROID_SENHA`. O resultado fica em *Artifacts*, para experimentar.
-3. **Depois que o Rafael aprovar**, rode *Actions > Montar e publicar > Run workflow* com *publicar* marcado.
+3. **Depois que o Rafael aprovar**, envie a tag da versão (`git tag v0.1.0` e `git push origin v0.1.0`), e o GitHub publica a Release. Também dá para rodar *Actions > Montar e publicar > Run workflow* com *publicar* marcado.
 4. Só na primeira vez: cadastre o jogo em `loja/apps.json`, no repositório do launcher.
 
 Guarde uma cópia da chave e da senha fora do GitHub, porque os Secrets não podem ser baixados.

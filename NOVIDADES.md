@@ -8,3 +8,5 @@ Primeira versão jogável, para Windows e Android.
 - **Oficina:** rodas, eixo, chinelo e pintura, pagos com moedas das corridas.
 - Empurrão na largada, vácuo, raspão, freio de chinelo, peças que caem e tombo.
 - Teclado configurável, controle, toque ajustável e inclinação do aparelho.
+
+**Ainda não testado em um celular de verdade**, só no emulador do Android. Se travar, ative *Ajustes > Imagem > Perfil leve*.
