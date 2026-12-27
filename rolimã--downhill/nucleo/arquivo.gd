@@ -9,7 +9,8 @@ static func gravar(caminho: String, dados: Dictionary) -> void:
 		return
 	f.store_string(JSON.stringify(dados, "\t"))
 	f.close()
-	DirAccess.copy_absolute(caminho, caminho + ".antigo")
+	if FileAccess.file_exists(caminho):
+		DirAccess.copy_absolute(caminho, caminho + ".antigo")
 	DirAccess.rename_absolute(caminho + ".novo", caminho)
 
 
