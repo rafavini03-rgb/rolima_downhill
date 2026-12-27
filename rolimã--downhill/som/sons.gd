@@ -6,6 +6,7 @@ static var _eu: Sons
 
 var _musica := AudioStreamPlayer.new()
 var _ambiente := AudioStreamPlayer.new()
+var _chuva := AudioStreamPlayer.new()
 var _avulsos: Array[AudioStreamPlayer] = []
 
 
@@ -19,7 +20,9 @@ func _init() -> void:
 	_musica.bus = "Musica"
 	_ambiente.bus = "Ambiente"
 	add_child(_musica)
+	_chuva.bus = "Ambiente"
 	add_child(_ambiente)
+	add_child(_chuva)
 	for i in 6:
 		var p := AudioStreamPlayer.new()
 		p.bus = "Efeitos"
@@ -60,8 +63,12 @@ static func musica(nome: String) -> void:
 	_trocar(_eu._musica, "musica_" + nome)
 
 
-static func ambiente(nome: String) -> void:
+static func ambiente(nome: String, chuva := false) -> void:
 	_trocar(_eu._ambiente, "ambiente_" + nome)
+	if chuva:
+		_trocar(_eu._chuva, "ambiente_chuva")
+	else:
+		_eu._chuva.stop()
 
 
 static func _trocar(p: AudioStreamPlayer, nome: String) -> void:

@@ -27,7 +27,7 @@ func _init(c: Carrinho) -> void:
 	_raspao = _tocador("raspao", false)
 	c.bateu.connect(func(f: float, _p: Vector3) -> void: _bater(f / 10.0))
 	c.pousou.connect(func(f: float) -> void: _bater(f / 14.0))
-	c.tropecou.connect(func(o: StringName) -> void: Sons.tocar("latido" if o == &"cachorro" else "buraco", randf_range(0.9, 1.1)))
+	c.tropecou.connect(func(o: StringName) -> void: Sons.tocar({&"cachorro": "latido", &"gato": "miado", &"galinha": "galinha", &"vaca": "mugido", &"capivara": "galinha", &"caranguejo": "buraco"}.get(o, "buraco"), randf_range(0.9, 1.1)))
 	c.tombou.connect(func() -> void: Sons.tocar("tombo"))
 	c.raspou.connect(func() -> void: _raspao.play())
 
@@ -53,10 +53,12 @@ func _process(_dt: float) -> void:
 	var v := c.rapidez()
 	var x := clampf(v / 28.0, 0.0, 1.0)
 	var chao := 1.0 if c.no_chao() and c.estado == Carrinho.Estado.CORRENDO else 0.0
-	var aspero: float = {&"asfalto": 1.0, &"calcada": 0.85, &"escada": 0.55, &"terra": 0.65}.get(c.piso, 1.0)
+	var aspero: float = {&"asfalto": 1.0, &"calcada": 0.85, &"escada": 0.55, &"terra": 0.65, &"terra_batida": 0.72, &"paralelepipedo": 0.8, &"pedras": 0.75, &"madeira": 0.9, &"areia": 0.45, &"lama": 0.4, &"poca": 0.6}.get(c.piso, 1.0)
 	if c.piso == &"escada":
 		# Batidinhas dos degraus, no ritmo da velocidade
 		chao *= 0.6 + 0.8 * absf(sin(c.metro * PI * 2.0))
+	elif c.piso == &"paralelepipedo" or c.piso == &"pedras" or c.piso == &"madeira":
+		chao *= 0.75 + 0.45 * absf(sin(c.metro * PI))
 	_nivel(_rolar, chao * minf(x * 2.2, 1.0) * 0.75, (0.45 + x * 1.15) * aspero)
 	_nivel(_chiar, chao * clampf(c.derrapagem + absf(c.direcao) * x * 0.35, 0.0, 1.0) * minf(x * 2.0, 1.0) * 0.4, 0.8 + x * 0.5)
 	_nivel(_vento, x * x * (0.8 - 0.25 * c.abaixado), 0.7 + x * 0.7)
