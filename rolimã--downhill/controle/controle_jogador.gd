@@ -58,6 +58,7 @@ func ler() -> Comando:
 		c.direcao = clampf(c.direcao + toque.direcao(), -1.0, 1.0)
 		c.freio = maxf(c.freio, 1.0 if toque.apertado("frear") else 0.0)
 		c.abaixar = c.abaixar or toque.apertado("abaixar")
+		c.empurrar = c.empurrar or toque.tocando()
 	# O corpo acompanha a direcao com atraso. Q e E jogam o peso antes da curva.
 	var peso := Input.get_axis("peso_esquerda", "peso_direita")
 	c.inclinar = peso if absf(peso) > 0.1 else c.direcao

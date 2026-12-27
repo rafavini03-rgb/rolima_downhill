@@ -3,7 +3,6 @@ extends Control
 ## Toque: metade esquerda e direita da tela viram, e dois botoes embaixo freiam e abaixam.
 
 signal reiniciar
-signal tocou
 
 const BOTOES := {
 	"frear": {"pos": Vector2(0.4, 0.84), "raio": 62.0, "texto": "FREIO"},
@@ -23,6 +22,11 @@ func direcao() -> float:
 	return (1.0 if apertado("direita") else 0.0) - (1.0 if apertado("esquerda") else 0.0)
 
 
+## Qualquer dedo na tela conta como empurrao na largada.
+func tocando() -> bool:
+	return visible and not _dedos.is_empty()
+
+
 func apertado(nome: String) -> bool:
 	return visible and _dedos.values().has(nome)
 
@@ -38,8 +42,6 @@ func _input(e: InputEvent) -> void:
 		_dedos[e.index] = nome
 		if nome == "reiniciar":
 			reiniciar.emit()
-		else:
-			tocou.emit()
 	else:
 		_dedos.erase(e.index)
 	queue_redraw()
