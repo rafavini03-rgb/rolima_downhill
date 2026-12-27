@@ -107,15 +107,14 @@ func ler(relogio := 1.0) -> Comando:
 
 	# Maior velocidade com que da para chegar em cada ponto a frente
 	var limite := INF
-	var segura := k.dados.aderencia * (1.0 + k.dados.bonus_inclinar) * ousadia
+	var segura := k.dados.aderencia * (1.0 + k.dados.bonus_inclinar) * ousadia * (Carrinho.NA_CHUVA if k.pista.chuva else 1.0)
 	var frenagem := k.dados.freio * k.eficiencia_freio() * 0.55
 	var curva_perto := 0.0
 	for i in range(0, 60, 4):
 		var q := _adiante(i)
 		var cv := absf((q[0].linha if q[0] else k.pista.tracado).curvatura_em(q[1]))
 		var pega := segura
-		if q[0]:
-			pega *= Carrinho.PISOS[q[0].piso].aderencia
+		pega *= Carrinho.PISOS[q[0].piso if q[0] else k.pista.piso_rua].aderencia
 		if i < 24:
 			curva_perto = maxf(curva_perto, cv)
 		if cv > 0.001:
@@ -163,6 +162,10 @@ func _desviar(atalho: Atalho, s: float, v: float, quero: float, meia: float) -> 
 			var ds: float = o.s - s
 			if o.atalho == atalho and ds > -3.0 - v * 0.42 and ds < v * 0.6 and absf(o.desvio - d) < o.raio + 0.5:
 				n -= 1.2
+		for o in carrinho.pista.manchas:
+			var ds: float = o.s - s
+			if o.atalho == atalho and ds > -3.0 - v * 0.42 and ds < v * 0.7 + o.m * 0.5 and absf(o.desvio - d) < o.largura * 0.5 + 0.2:
+				n -= 0.7
 		if n > nota:
 			nota = n
 			melhor = d

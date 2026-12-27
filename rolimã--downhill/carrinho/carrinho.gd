@@ -32,7 +32,17 @@ const PISOS := {
 	&"calcada": {"aderencia": 0.88, "atrito": 2.6},
 	&"terra": {"aderencia": 0.72, "atrito": 3.4},
 	&"escada": {"aderencia": 0.8, "atrito": 2.2},
+	&"paralelepipedo": {"aderencia": 0.95, "atrito": 1.3},
+	&"pedras": {"aderencia": 0.88, "atrito": 1.8},
+	&"terra_batida": {"aderencia": 0.9, "atrito": 1.4},
+	&"madeira": {"aderencia": 0.92, "atrito": 1.4},
+	&"areia": {"aderencia": 0.8, "atrito": 11.0},
+	&"lama": {"aderencia": 0.62, "atrito": 9.0},
+	&"poca": {"aderencia": 0.6, "atrito": 5.0},
 }
+
+## Quanto a chuva deixa de aderencia em qualquer piso.
+const NA_CHUVA := 0.84
 
 var dados: DadosCarrinho
 var pista: Pista
@@ -183,7 +193,7 @@ func _pilotar(c: Comando, dt: float) -> void:
 
 	# Quanto as rodas seguram agora
 	var ajuda := inclinacao * signf(direcao) if absf(direcao) > 0.05 else 0.0
-	var segura: float = dados.aderencia * p.aderencia * (1.0 - 0.09 * pecas_perdidas)
+	var segura: float = dados.aderencia * p.aderencia * (1.0 - 0.09 * pecas_perdidas) * (NA_CHUVA if pista.chuva else 1.0)
 	segura *= 1.0 + (dados.bonus_inclinar * ajuda if ajuda > 0.0 else 0.15 * ajuda)
 	segura *= 1.0 - dados.perda_abaixado * abaixado
 
@@ -374,6 +384,13 @@ func _atualizar_progresso() -> void:
 					_trocar_linha(a, q)
 					break
 	progresso = atalho.progresso(metro) if atalho else metro
+	if no_chao():
+		for m in pista.manchas:
+			if m.atalho == atalho and absf(m.s - metro) < m.m * 0.5:
+				var u: float = (metro - m.s) / (m.m * 0.5)
+				var w: float = (lateral - m.desvio) / (m.largura * 0.5)
+				if u * u + w * w < 1.0:
+					piso = m.piso
 	if global_position.y < linha.ponto_em(metro).y - 6.0:
 		_levantar()
 
@@ -419,7 +436,7 @@ func _ver_tropecos() -> void:
 	for i in pista.bichos.size():
 		var b: Dictionary = pista.bichos[i]
 		if absf(b.s - metro) < 5.0 and b.atalho == atalho:
-			_tropecar(1000 + i, pista.lugar_bicho(b, pista.relogio), 0.55, 0.72, &"cachorro")
+			_tropecar(1000 + i, pista.lugar_bicho(b, pista.relogio), b.raio, b.sobra, b.tipo)
 
 
 func _tropecar(id: int, onde: Vector3, raio: float, sobra: float, oque: StringName) -> void:

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DadosCarrinho" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://carrinho/dados_carrinho.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nome = "Sofá da sala"
+puxada = 2.09
+arrasto = 0.0049
+aderencia = 13.6
+resposta = 5.0
+freio = 9.0
+impacto_dano = 7.5
+impacto_tombo = 13.5

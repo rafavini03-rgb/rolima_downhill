@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DadosCarrinho" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://carrinho/dados_carrinho.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nome = "Caixote de feira"
+arrasto = 0.0049
+aderencia = 14.2
+impacto_dano = 6.8
+impacto_tombo = 12.0

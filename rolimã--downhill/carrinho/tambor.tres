@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="DadosCarrinho" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://carrinho/dados_carrinho.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nome = "Tambor turbinado"
+puxada = 2.05
+arrasto = 0.0042
+aderencia = 13.0
+resposta = 6.4
+impacto_dano = 4.4
+impacto_tombo = 8.4
