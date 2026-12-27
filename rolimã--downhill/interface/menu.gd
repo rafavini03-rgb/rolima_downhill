@@ -53,6 +53,10 @@ static func _tema() -> Theme:
 	var foco := _caixa(Color.TRANSPARENT, AMARELO)
 	foco.draw_center = false
 	t.set_stylebox("focus", "Button", foco)
+	for e: String in ["normal", "hover", "pressed", "hover_pressed"]:
+		t.set_stylebox(e, "CheckButton", _caixa(Color(1, 1, 1, 0.07 if e == "normal" or e == "pressed" else 0.14)))
+	t.set_color("font_pressed_color", "CheckButton", Color.WHITE)
+	t.set_color("font_hover_pressed_color", "CheckButton", Color.WHITE)
 	t.set_stylebox("focus", "CheckButton", foco)
 	t.set_stylebox("focus", "HSlider", foco)
 	t.set_stylebox("panel", "PanelContainer", _caixa(ESCURO, Color.TRANSPARENT, 16))
@@ -251,7 +255,7 @@ func ajustes(volta := "inicio", aba := "") -> void:
 				var l := HBoxContainer.new()
 				c.add_child(l)
 				_rotulo(l, ControleJogador.NOMES[a]).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				var t := ControleJogador.teclas_de(a).filter(func(k: int) -> bool: return k != KEY_NONE).map(func(k: int) -> String: return OS.get_keycode_string(DisplayServer.keyboard_get_keycode_from_physical(k)))
+				var t := ControleJogador.teclas_de(a).filter(func(k: int) -> bool: return k != KEY_NONE).map(_nome_tecla)
 				var b := _botao(l, " ou ".join(t) if t else "nenhuma", func() -> void: pass, 42)
 				b.pressed.connect(func() -> void:
 					b.text = "aperte a tecla..."
@@ -267,6 +271,11 @@ func ajustes(volta := "inicio", aba := "") -> void:
 			_regua(c, "Sensibilidade da inclinação", "inclinar_forca", 0, 1)
 			_chave(c, "Inverter a inclinação", "inclinar_inverte")
 	_botao(v, "Voltar", voltar)
+
+
+static func _nome_tecla(k: int) -> String:
+	var especiais := {KEY_LEFT: "←", KEY_RIGHT: "→", KEY_UP: "↑", KEY_DOWN: "↓", KEY_SPACE: "Espaço", KEY_ESCAPE: "Esc"}
+	return especiais.get(k, OS.get_keycode_string(DisplayServer.keyboard_get_keycode_from_physical(k)))
 
 
 func _regua(pai: Node, texto: String, nome: String, de: float, ate: float) -> void:
@@ -334,7 +343,7 @@ func resultado(r: Dictionary) -> void:
 		_rotulo(h, l[0], 20).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_rotulo(h, "+%d" % l[1], 20, AMARELO)
 	_moedas(v)
-	if r.has("ordem"):
+	if r.has("ordem") and r.ordem != "":
 		_rotulo(v, r.ordem, 16, Color("cfcbe0"))
 	_botao(v, "Correr de novo", func() -> void: recomecar.emit()).grab_focus()
 	_botao(v, "Menu", func() -> void: sair_da_corrida.emit())

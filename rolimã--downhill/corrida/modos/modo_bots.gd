@@ -41,4 +41,5 @@ func resultado() -> Dictionary:
 	var lugar := corrida.posicao(jogador)
 	var linhas: Array = [["%dº lugar" % lugar, roundi(PREMIOS[lugar - 1] * FATOR[dificuldade])]]
 	linhas.append_array(_linha_raspoes())
-	return {"titulo": "VITÓRIA!" if lugar == 1 else "%dº LUGAR" % lugar, "linhas": linhas, "medalha": maxi(4 - lugar, 0), "tempo": jogador.fim}
+	return {"titulo": "VITÓRIA!" if lugar == 1 else "%dº LUGAR" % lugar, "linhas": linhas, "medalha": maxi(4 - lugar, 0), "tempo": jogador.fim,
+		"ordem": "   ".join(corrida.ordem().map(func(p: Dictionary) -> String: return p.nome))}

@@ -15,6 +15,10 @@ var _rolo := 0.0
 var _altura := 0.0
 
 
+func _init() -> void:
+	far = 480.0
+
+
 func seguir(v: VisualCarrinho) -> void:
 	alvo = v
 	tremor_maximo = Ajustes.ler("tremor")
@@ -43,7 +47,7 @@ func _process(dt: float) -> void:
 	if passeio:
 		_volta += dt * 0.16
 		var centro := c.global_position + Vector3.UP * 0.55
-		var frente := c.rumo + PI + 0.9 * sin(_volta)
+		var frente := c.rumo - 0.35 + 0.6 * sin(_volta)
 		global_position = centro + Vector3(-sin(frente), 0.34, -cos(frente)) * 3.1
 		look_at(centro)
 		# O menu fica do lado esquerdo, e o carrinho aparece no direito

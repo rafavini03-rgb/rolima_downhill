@@ -4,5 +4,7 @@
 |---|---|
 | Código, modelos 3D e pistas | Feitos para este jogo, gerados por código em `rolimã--downhill/` |
 | Sons (rolamento, vento, chinelo, batida, raspão) | Gerados por código em `som/som_carrinho.gd` |
-| Ícone provisório (`icon.svg`) | Ícone padrão do Godot Engine, será trocado antes da 0.1.0 |
+| Músicas, ambiente e outros sons (`sons/`) | Compostos e gerados por `ferramentas/gerar_sons.py`, feito para este jogo |
+| Ícone (`icone.png`) | Desenhado pelo próprio jogo, com `ferramentas/icone.gd` |
+| `icon.svg` | Ícone padrão do Godot, sem uso |
 | Motor | [Godot Engine](https://godotengine.org), licença MIT |

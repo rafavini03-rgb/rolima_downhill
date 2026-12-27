@@ -59,6 +59,12 @@ func cilindro(t: Transform3D, r0: float, r1: float, h: float, cor: Color, lados 
 		tri(t * Vector3.ZERO, t * (pb * r0), t * (pa * r0), cor)
 
 
+func juntar(outra: Malha) -> void:
+	_v.append_array(outra._v)
+	_n.append_array(outra._n)
+	_c.append_array(outra._c)
+
+
 func vazia() -> bool:
 	return _v.is_empty()
 
@@ -75,7 +81,7 @@ func malha() -> ArrayMesh:
 	return m
 
 
-func instancia(pai: Node3D, sombra := true) -> MeshInstance3D:
+func instancia(pai: Node, sombra := true) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = malha()
 	if not sombra:

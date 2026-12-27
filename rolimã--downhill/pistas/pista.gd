@@ -146,18 +146,13 @@ func _construir_rua() -> void:
 				if _aberto((a2 + b2) * 0.5, i):
 					continue
 				_murar(mureta, barreira, a2, b2, a.basis.x * l, b.basis.x * l, cor_mureta if (i / 4) % 2 == 0 else cor_mureta.darkened(0.08), 0.75, l)
-		_guardar(rua, Carrinho.CAMADA_CHAO, &"asfalto")
-		_guardar(calcada, Carrinho.CAMADA_CHAO, &"calcada")
+		rua.colisao(self, Carrinho.CAMADA_CHAO, &"asfalto")
+		calcada.colisao(self, Carrinho.CAMADA_CHAO, &"calcada")
+		rua.juntar(calcada)
+		rua.instancia(self, false)
 		mureta.instancia(self)
 		barreira.colisao(self, Carrinho.CAMADA_PAREDE)
 		ini = fim
-
-
-func _guardar(m: Malha, camada: int, piso: StringName) -> void:
-	if m.vazia():
-		return
-	m.instancia(self, false)
-	m.colisao(self, camada, piso)
 
 
 func _murar(mureta: Malha, barreira: Malha, a: Vector3, b: Vector3, fora_a: Vector3, fora_b: Vector3, cor: Color, altura: float, l: float) -> void:
@@ -189,7 +184,7 @@ func _construir_atalho(a: Atalho) -> void:
 	var visto := Malha.new()
 	var mureta := Malha.new()
 	var barreira := Malha.new()
-	var claro := Color("b9a184") if a.piso == &"terra" else Color("d9d2c4")
+	var claro := Color("b9a184") if a.piso == &"terra" else Color("b3a797")
 	var escuro := claro.darkened(0.1)
 	var muro := Color("c98a5e") if a.piso == &"terra" else Color("9fc3d6")
 	for i in range(maxi(a.solto_de - 4, 0), mini(a.solto_ate + 4, t.pontos.size() - 1)):
@@ -215,7 +210,7 @@ func _construir_atalho(a: Atalho) -> void:
 				var meio := (q0.y + q1.y) * 0.5
 				var baixo := q1.y - (q0.y - q1.y) * 0.5
 				visto.quad(Vector3(q0.x, meio, q0.z), Vector3(q1.x, meio, q1.z), Vector3(q2.x, meio, q2.z), Vector3(q3.x, meio, q3.z), claro if (i + k) % 2 == 0 else escuro)
-				visto.quad(Vector3(q1.x, meio, q1.z), Vector3(q1.x, baixo, q1.z), Vector3(q2.x, baixo, q2.z), Vector3(q2.x, meio, q2.z), Color("a89c88"))
+				visto.quad(Vector3(q1.x, meio, q1.z), Vector3(q1.x, baixo, q1.z), Vector3(q2.x, baixo, q2.z), Vector3(q2.x, meio, q2.z), Color("857a6b"))
 		else:
 			visto.quad(p0, p1, p2, p3, claro if (i / 2) % 2 == 0 else escuro)
 		if not solto:

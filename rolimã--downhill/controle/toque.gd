@@ -87,4 +87,4 @@ func _draw() -> void:
 		var r := _raio(b)
 		draw_circle(p, r, Color(0.05, 0.05, 0.1, 0.6 if apertado(b) else 0.3))
 		draw_arc(p, r, 0, TAU, 40, Color(1, 0.8, 0.2) if editando else Color(1, 1, 1, 0.7), 3.0, true)
-		draw_string(fonte, p + Vector2(-r, r * 0.12), BOTOES[b].texto, HORIZONTAL_ALIGNMENT_CENTER, r * 2, int(r * 0.33))
+		draw_string(fonte, p + Vector2(-r, 7), BOTOES[b].texto, HORIZONTAL_ALIGNMENT_CENTER, r * 2, maxi(int(r * 0.33), 18))

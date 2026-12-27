@@ -1,0 +1,67 @@
+# A cada envio: testa o jogo em um pacote exportado, monta Windows e Android assinado e guarda
+# os arquivos em Artifacts por 14 dias, para experimentar antes de lancar.
+# So publica a Release quando alguem roda a mao com "publicar" marcado.
+name: Montar e publicar
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publicar:
+        description: Publicar a Release desta versão
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency: montar
+env:
+  GODOT: 4.7.2
+  P: rolimã--downhill
+jobs:
+  montar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v4
+        id: godot
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT }}-1
+      - name: Baixar o Godot e os modelos de exportação
+        if: steps.godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot/modelos && cd ~/godot
+          u="https://github.com/godotengine/godot-builds/releases/download/$GODOT-stable"
+          f="Godot_v$GODOT-stable_linux.x86_64.zip"; m="Godot_v$GODOT-stable_export_templates.tpz"
+          curl -fsSLO "$u/$f"; curl -fsSLO "$u/$m"
+          curl -fsSL "$u/SHA512-SUMS.txt" | grep -E " ($f|$m)$" | sha512sum -c -
+          unzip -q "$f" && mv "${f%.zip}" godot
+          unzip -qj "$m" templates/version.txt templates/android_release.apk templates/windows_release_x86_64.exe -d modelos
+          rm "$f" "$m"
+      - name: Preparar o Godot
+        run: |
+          mkdir -p ~/.local/share/godot/export_templates ~/.config/godot
+          ln -sfn ~/godot/modelos ~/.local/share/godot/export_templates/$GODOT.stable
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' \
+            "$ANDROID_HOME" "$JAVA_HOME_17_X64" > ~/.config/godot/editor_settings-4.7.tres
+          ~/godot/godot --headless --path "$P" --import
+      - name: Testar o jogo
+        run: bash ferramentas/testar.sh ~/godot/godot
+      - name: Montar
+        env:
+          CHAVE: ${{ secrets.ANDROID_CHAVE_BASE64 }}
+          SENHA: ${{ secrets.ANDROID_SENHA }}
+        run: bash ferramentas/montar.sh ~/godot/godot saida
+      - uses: actions/upload-artifact@v4
+        with: { name: Rolima-Downhill, path: saida, retention-days: 14 }
+      - name: Publicar
+        if: github.event_name == 'workflow_dispatch' && inputs.publicar && github.ref == 'refs/heads/main'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          V="$(sed -n 's/^config\/version="\(.*\)"/\1/p' "$P/project.godot")"
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$V" --silent 2>/dev/null; then echo "::error::A versão $V já saiu. Suba config/version."; exit 1; fi
+          # Nasce como rascunho para o launcher nunca ver uma versão pela metade
+          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --draft --target "$GITHUB_SHA" --title "Rolimã Downhill $V" --notes-file NOVIDADES.md
+          gh release upload "v$V" saida/* --clobber
+          gh release edit "v$V" --draft=false --latest

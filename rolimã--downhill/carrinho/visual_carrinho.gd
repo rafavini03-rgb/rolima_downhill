@@ -6,6 +6,7 @@ var carrinho: Carrinho
 var cor := Color("e23d3d")
 var camisa := Color("f7d038")
 var _fantasma := false
+var _malhas := {}  # no -> Malha: tudo o que mexe junto vira um desenho so
 
 var _de := Transform3D.IDENTITY
 var _ate := Transform3D.IDENTITY
@@ -32,6 +33,9 @@ func _init(c: Carrinho, cor_tabua: Color, cor_camisa := Color("f7d038")) -> void
 	add_child(_corpo)
 	_montar_tabua()
 	_montar_piloto()
+	for no: Node3D in _malhas:
+		_malhas[no].instancia(no)
+	_malhas.clear()
 	_montar_efeitos()
 	c.tombou.connect(func() -> void: _giro = 0.0)
 	c.pousou.connect(func(f: float) -> void: _quique = minf(f * 0.02, 0.16))
@@ -52,9 +56,9 @@ func virar_fantasma() -> void:
 
 
 func _parte(pai: Node3D, tam: Vector3, pos: Vector3, c: Color, topo := 1.0) -> void:
-	var m := Malha.new()
-	m.caixa(Transform3D(Basis.IDENTITY, pos), tam, c, topo)
-	m.instancia(pai)
+	if not _malhas.has(pai):
+		_malhas[pai] = Malha.new()
+	_malhas[pai].caixa(Transform3D(Basis.IDENTITY, pos), tam, c, topo)
 
 
 func _montar_tabua() -> void:
@@ -91,8 +95,12 @@ func _montar_piloto() -> void:
 	_parte(_tronco, Vector3(0.36, 0.46, 0.22), Vector3.ZERO, camisa, 1.08)
 	_parte(_tronco, Vector3(0.385, 0.08, 0.24), Vector3(0, 0.2, 0), Color("2c9a55"))
 	_parte(_tronco, Vector3(0.26, 0.27, 0.26), Vector3(0, 0.5, -0.02), pele)
-	_parte(_tronco, Vector3(0.29, 0.12, 0.29), Vector3(0, 0.68, -0.02), Color("d8322f"), 0.85)
-	_parte(_tronco, Vector3(0.24, 0.03, 0.16), Vector3(0, 0.68, 0.18), Color("b32420"))
+	_parte(_tronco, Vector3(0.29, 0.12, 0.29), Vector3(0, 0.68, -0.02), cor, 0.85)
+	_parte(_tronco, Vector3(0.24, 0.03, 0.16), Vector3(0, 0.68, 0.18), cor.darkened(0.25))
+	for x: float in [-0.065, 0.065]:
+		_parte(_tronco, Vector3(0.065, 0.075, 0.02), Vector3(x, 0.61, -0.155), Color("ffffff"))
+		_parte(_tronco, Vector3(0.03, 0.045, 0.02), Vector3(x, 0.615, -0.166), Color("1d1a24"))
+	_parte(_tronco, Vector3(0.12, 0.035, 0.02), Vector3(0, 0.535, -0.155), Color("fff4e6"))
 	for l: float in [-1.0, 1.0]:
 		var b := _braco_e if l < 0 else _braco_d
 		b.position = Vector3(l * 0.22, 0.4, 0)

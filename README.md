@@ -6,48 +6,69 @@ O projeto Godot fica em `rolimã--downhill/`.
 
 ## Estado
 
-**Pista de teste da física pronta, esperando a opinião do Rafael.** A Ladeira do Bairro só começa depois disso.
+**0.1.0 completa, esperando o Rafael aprovar.** Ele aprovou a física em 27/12/2026. A Release só sai depois da aprovação.
 
-## Plano da 0.1.0
-
-1. **Física na pista de teste** (feito, em avaliação): descida, curvas, peso, abaixar, chinelo, arranque, raspão, batida, tombo e reinício.
-2. **Ladeira do Bairro:** traçado com pelo menos dois atalhos (escadaria e quintal), buracos, valetas, carros e cachorros.
-3. **Corrida:** contra o tempo com fantasma, bots em três dificuldades, vácuo, posições e medalhas.
-4. **Oficina e progresso:** moedas, rodas, eixo, freio, pintura e jogo salvo.
-5. **Menus e ajustes:** teclado configurável, toque com tamanho e posição, inclinação do aparelho, volumes, efeitos e perfil leve.
-6. **Acabamento:** marcas na pista, música, sons do bairro, ícone, desempenho.
-7. **Publicação:** exportar, assinar, o Rafael aprovar, Release e cadastro em `loja/apps.json` do launcher.
+Falta testar em celular real: FPS, toque com os dedos, inclinação do aparelho e volume dos sons.
 
 ## Como testar
 
-- Abra o projeto e aperte F5. A e D (ou setas) viram, W abaixa, S freia, Q e E jogam o peso antes da curva, R recomeça, F1 liga o piloto automático.
-- Espaço bem na hora do JÁ dá o arranque melhor.
-- Controle: analógico esquerdo vira, direito joga o peso, gatilho esquerdo freia, direito abaixa, X empurra, Y recomeça.
-- Toque no PC: `-- --toque`. Piloto automático desde a largada: `-- --auto`. Com um tombo no meio: `-- --auto --tombo`.
-- Teste automático: `godot --headless --fixed-fps 60 --path rolimã--downhill --script res://testes/descida.gd`. Mostra tempo, velocidade a cada 50 m, batidas e pousos.
-- Teste do toque: o mesmo comando com `testes/toque.gd` e `-- --toque` no fim.
-- Fotos da tela: `testes/fotos.gd`.
+- Abra o projeto e aperte F5. A e D (ou setas) viram, W abaixa, S freia, Q e E jogam o peso antes da curva, Espaço na hora do JÁ dá o arranque, R recomeça, Esc pausa. F1 liga o piloto automático nas versões de depuração.
+- Controle: analógico esquerdo vira, direito joga o peso, gatilho esquerdo freia, direito abaixa, X empurra, Y recomeça, Start pausa.
+- Opções de linha de comando: veja o topo de `principal.gd`. Por exemplo, `-- --toque` mostra os botões de toque no PC.
+- **Testes automáticos** (`bash ferramentas/testar.sh <godot>` roda todos em um pacote exportado):
+
+| Roteiro | O que confere |
+|---|---|
+| `testes/jogo.gd` | Menus, recorde, fantasma, pausa, reinício, moedas, oficina, teclas e progresso salvo. Use `--auto` |
+| `testes/bots.gd` | Duas corridas de bots na dificuldade pedida: todos precisam chegar |
+| `testes/descida.gd` | Tempo, velocidade e batidas de uma descida. `--atalhos` entra em todos |
+| `testes/toque.gd` | Arranque e direção pelo toque |
+| `testes/mapa.gd` | Trechos que se cruzam, e uma planta vista de cima |
+| `testes/fotos.gd`, `testes/desempenho.gd` | Fotos da tela e FPS. Precisam de tela |
+
+Os roteiros aceitam `--dados=pasta`, para não mexer no seu progresso.
 
 ## Onde fica cada coisa
 
 | Pasta | Conteúdo |
 |---|---|
-| `nucleo/` | `Comando`: o que um piloto pede em um tick |
-| `controle/` | Quem produz comandos: `ControleJogador` (teclado, controle, `Toque`) e `PilotoAuto` (base dos bots) |
+| `nucleo/` | `Comando` (o que um piloto pede em um tick), `Ajustes`, `Progresso` e `Arquivo` |
+| `controle/` | Quem produz comandos: `ControleJogador` (teclado, controle, `Toque`) e `PilotoAuto` (bots) |
 | `carrinho/` | `DadosCarrinho` com um `.tres` por modelo, `Carrinho` (simulação) e `VisualCarrinho` (só aparência) |
-| `pistas/` | `Tracado` (linha central), `Pista` (rua, calçada, mureta, terreno), `Malha` e uma pasta por pista |
-| `corrida/` | `Corrida`: largada, tempo e chegada em um só lugar |
-| `visual/`, `som/`, `interface/` | Câmera, luz e desfoque; sons gerados; painel |
-| `testes/` | Fora das versões publicadas |
+| `pistas/` | `CatalogoPistas`, `Tracado` (linha central), `Atalho`, `Pista` (base e peças prontas) e uma pasta por pista |
+| `corrida/` | `Corrida` (largada, tempos, vácuo, encontrões, posições), `Fantasma` e `modos/` |
+| `oficina/` | Preços, peças e cores |
+| `visual/`, `som/`, `sons/`, `interface/` | Câmera, luz, marcas; canais de som e arquivos; painel e menus |
+| `ferramentas/` (na raiz) | `gerar_sons.py`, `icone.gd`, `testar.sh` e `montar.sh` |
 
 ## Decisões
 
-- **Física própria, sem `VehicleBody3D`:** quatro raios acham o chão e uma esfera acha as paredes. É previsível, igual para todos e fácil de ajustar nos números de `tabua.tres`.
-- **Aderência com limite:** dentro dele a curva não rouba velocidade. Passando dele, o carrinho escorrega e perde. Inclinar dá até 35% a mais, abaixar tira até 30%.
-- **O corpo acompanha a direção com atraso,** o que resolve o toque sem mais botões. Quem joga o peso antes, com Q e E ou o analógico direito, entra na curva já firme.
+- **Física própria, sem `VehicleBody3D`:** quatro raios acham o chão e uma esfera acha as paredes. É previsível, igual para todos e fácil de ajustar em `tabua.tres`.
+- **Aderência com limite:** dentro dele a curva não rouba velocidade. Passando dele, o carrinho escorrega e perde.
+- **O corpo acompanha a direção com atraso,** o que resolve o toque sem mais botões. Q e E, ou o analógico direito, jogam o peso antes da curva.
 - **O carrinho nunca vira para cima da ladeira:** o ângulo com a pista para em cerca de 70 graus.
 - **Renderizador Compatibility nos dois sistemas:** mais amplo em celulares, e o PC mostra o mesmo visual.
-- **Uma pista nova** herda de `Pista`, descreve o traçado em `_descrever()` e enfeita em `_enfeitar()`.
-- **O "ã" na pasta não atrapalha:** exportação de depuração para Android testada com "ã" no projeto e na saída, e o APK abriu no emulador.
-- **Pacote Android:** `br.com.addes.rolimadownhill`. Não pode mudar depois de publicado.
+- **Pista nova:** herda de `Pista`, descreve o traçado em `_descrever()`, enfeita em `_enfeitar()` e entra em `CatalogoPistas`. `abrir_atalho()` liga dois metros da rua, abre as muretas e põe o arco laranja.
+- **Modo novo:** herda de `Modo`. Pista e carrinho não sabem em que modo estão.
+- **Bots:** mesma física. No fácil usam peças originais, no médio o nível médio das suas peças, e no difícil um nível acima. Erram por sorteio: viram torto, esquecem o freio ou freiam à toa.
+- **Bichos dependem só do relógio da corrida,** para serem iguais para todos.
+- **Fantasma:** é um `Carrinho` movido por fotos (`foto()` e `aplicar_foto()`), que também servem para um jogador remoto.
 - **Multiplayer:** ainda não existe. `Carrinho.simular()` só recebe `Comando`, e `Corrida` decide tudo, para depois rodar no host.
+- **O "ã" na pasta não atrapalha** a exportação para Android.
+- **Pacote Android:** `br.com.addes.rolimadownhill`. Não pode mudar depois de publicado.
+
+## Publicar
+
+1. Suba `config/version` em `project.godot` e escreva `NOVIDADES.md`. O `version code` vem do número: 0.1.0 vira 100.
+2. Envie para `main`. O GitHub Actions testa, monta e assina com os Secrets `ANDROID_CHAVE_BASE64` e `ANDROID_SENHA`. O resultado fica em *Artifacts*, para experimentar.
+3. **Depois que o Rafael aprovar**, rode *Actions > Montar e publicar > Run workflow* com *publicar* marcado.
+4. Só na primeira vez: cadastre o jogo em `loja/apps.json`, no repositório do launcher.
+
+Guarde uma cópia da chave e da senha fora do GitHub, porque os Secrets não podem ser baixados.
+
+## Próximas versões
+
+1. Serra e Centro Histórico, caixote de feira e chuva.
+2. Orla e Fazenda, carrinho de mão e porta velha.
+3. Festa Junina e desafio diário.
+4. Multiplayer por Wi-Fi e Radmin.
