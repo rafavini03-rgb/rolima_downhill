@@ -5,8 +5,7 @@ extends CanvasLayer
 var corrida: Corrida
 var jogador: Dictionary
 var carrinho: Carrinho
-## Tempo a bater, ou 0. Aparece embaixo do relogio.
-var alvo := 0.0
+var modo: Modo
 var _bordas := ColorRect.new()
 var _velocidade: Label
 var _tempo: Label
@@ -20,8 +19,9 @@ var _resta := 0.0
 var _contou := 0
 
 
-func _init(r: Corrida, p: Dictionary) -> void:
+func _init(r: Corrida, p: Dictionary, m0: Modo) -> void:
 	corrida = r
+	modo = m0
 	jogador = p
 	carrinho = p.carrinho
 	var c := carrinho
@@ -41,6 +41,7 @@ func _init(r: Corrida, p: Dictionary) -> void:
 	_pecas.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_pecas.add_theme_color_override("font_color", Color("ff9a5a"))
 	_aviso = _texto(64, Control.PRESET_CENTER, Vector2(-500, -190), Vector2(1000, 90))
+	add_child(Trajeto.new(r, p))
 	_barra(_chinelo, "CHINELO", -64, Color("3fa7e0"))
 	_barra(_vacuo, "VÁCUO", -36, Color("f2b91e"))
 	c.raspou.connect(func() -> void: avisar("RASPÃO!", 0.7))
@@ -109,23 +110,24 @@ func _process(dt: float) -> void:
 	_chinelo.value = 1.0 - carrinho.desgaste
 	_vacuo.value = carrinho.vacuo
 	_pecas.text = "" if carrinho.pecas_perdidas == 0 else "Peças perdidas: %d" % carrinho.pecas_perdidas
-	_posicao.text = "%dº/%d" % [corrida.posicao(jogador), corrida.pilotos.size()] if corrida.pilotos.size() > 1 else ""
-	_sub.text = "Melhor: " + relogio(alvo) if alvo > 0.0 else ""
+	var dentro := corrida.pilotos.filter(func(p: Dictionary) -> bool: return p.fora < 0.0).size()
+	_posicao.text = "%dº/%d" % [corrida.posicao(jogador), maxi(dentro, 1)] if corrida.pilotos.size() > 1 else ""
+	_sub.text = modo.aviso()
 	if corrida.fase == Corrida.Fase.CONTAGEM:
 		var n := ceili(-corrida.relogio)
 		if n != _contou and n > 0:
 			_contou = n
 			Sons.tocar("bip")
 		_aviso.text = str(n)
-		_tempo.text = relogio(0.0)
+		_tempo.text = relogio(maxf(modo.relogio(), 0.0))
 		return
 	if _contou > 0:
 		_contou = 0
 		Sons.tocar("ja")
 	if corrida.fase == Corrida.Fase.CORRENDO:
-		_tempo.text = relogio(corrida.relogio)
+		_tempo.text = relogio(modo.relogio())
 	elif jogador.fim >= 0.0:
-		_tempo.text = relogio(jogador.fim)
+		_tempo.text = relogio(modo.relogio() if modo is ModoLatas else jogador.fim)
 	if _resta > 0.0:
 		_resta -= dt
 	elif _aviso.text != "":

@@ -7,6 +7,8 @@ signal continuar
 signal recomecar
 signal sair_da_corrida
 signal pintou
+## Mostra um piloto e um rolima atras do menu, sem trocar a escolha.
+signal espiou(piloto: String, carro: String)
 
 const AMARELO := Color("ffcf3f")
 const ESCURO := Color(0.09, 0.07, 0.16, 0.88)
@@ -120,22 +122,38 @@ func _abrir(nome: String, volta := "") -> void:
 	_volta = volta
 
 
+func carregando(nome: String) -> void:
+	_abrir("carregando")
+	var f := ColorRect.new()
+	f.color = Color("1a1430")
+	f.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_raiz.add_child(f)
+	var v := _coluna(0, 480)
+	for par: Array in [[nome, 40, AMARELO], ["Subindo a ladeira a pé...", 20, Color.WHITE]]:
+		_rotulo(v, par[0], par[1], par[2]).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
 func inicio() -> void:
 	_abrir("inicio")
+	espiou.emit(Progresso.piloto(), Progresso.carro())
 	var v := _coluna(-1, 400)
 	_rotulo(v, "ROLIMÃ", 72, AMARELO)
 	_rotulo(v, "DOWNHILL", 34)
 	_moedas(v)
-	_botao(v, "Contra o tempo", func() -> void: correr.emit("tempo", "")).grab_focus()
-	_botao(v, "Corrida contra bots", dificuldade)
+	var jogar := _botao(v, "JOGAR", modos, 70)
+	jogar.add_theme_font_size_override("font_size", 32)
+	jogar.add_theme_stylebox_override("normal", _caixa(Color("e2483d")))
+	jogar.add_theme_stylebox_override("hover", _caixa(Color("f0625a")))
+	jogar.grab_focus()
+	_botao(v, "Desafio do dia" + ("  ✓" if _diario_feito() else ""), diario)
+	var l := HBoxContainer.new()
+	v.add_child(l)
+	_botao(l, "Piloto", pilotos.bind("inicio"))
+	_botao(l, "Rolimã", rolimas.bind("inicio"))
 	_botao(v, "Oficina", oficina)
 	_botao(v, "Ajustes", ajustes.bind("inicio"))
 	if not OS.has_feature("mobile"):
 		_botao(v, "Sair", func() -> void: get_tree().quit())
-	var info: Dictionary = CatalogoPistas.PISTAS["ladeira"]
-	var r := Progresso.recorde("ladeira")
-	_rotulo(v, "%s   Melhor: %s" % [info.nome, Painel.relogio(r) if r > 0.0 else "ainda não"], 17)
-	_rotulo(v, "Ouro %s   Prata %s   Bronze %s" % [Painel.relogio(info.medalhas[0]), Painel.relogio(info.medalhas[1]), Painel.relogio(info.medalhas[2])], 15, Color("cfcbe0"))
 	_rotulo(v, "Versão " + str(ProjectSettings.get_setting("application/config/version")), 13, Color("a8a4bd"))
 
 
@@ -143,18 +161,317 @@ func _moedas(pai: Node) -> void:
 	_rotulo(pai, "%d moedas" % Progresso.moedas(), 24, AMARELO)
 
 
-func dificuldade() -> void:
-	_abrir("dificuldade", "inicio")
-	var v := _coluna(-1, 400)
-	_rotulo(v, "Corrida contra bots", 32, AMARELO)
-	_rotulo(v, "Cinco rivais, mesma física para todos.", 18)
-	for d: String in PilotoAuto.DIFICULDADES:
-		var b := _botao(v, "%s   (até %d moedas)" % [PilotoAuto.DIFICULDADES[d].nome, roundi(ModoBots.PREMIOS[0] * ModoBots.FATOR[d])], func() -> void:
-			Ajustes.mudar("dificuldade", d)
-			correr.emit("bots", d))
-		if d == Ajustes.ler("dificuldade"):
+# --- Escolhas antes da corrida: modo, mapa, piloto e rolima ---
+
+const FOTOS := "res://interface/fotos/%s.jpg"
+
+
+## Cabecalho das telas de escolha, com o passo e as moedas.
+func _titulo(v: Node, texto: String, passo := "") -> void:
+	var l := HBoxContainer.new()
+	v.add_child(l)
+	_rotulo(l, texto, 34, AMARELO).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if passo != "":
+		_rotulo(l, passo, 18, Color("cfcbe0"))
+	_rotulo(l, "%d moedas" % Progresso.moedas(), 20, AMARELO)
+
+
+## Botao com foto e texto embaixo. marcado pinta a borda.
+func _cartao(pai: Node, foto: String, texto: String, tam: Vector2, marcado: bool, faz: Callable) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = tam
+	b.pressed.connect(func() -> void:
+		Sons.tocar("clique")
+		faz.call())
+	for e: String in ["normal", "hover", "pressed"]:
+		var c := _caixa(Color("33306b") if e == "normal" else Color("4a479a"), AMARELO if marcado else Color(1, 1, 1, 0.15), 12)
+		b.add_theme_stylebox_override(e, c)
+	var legenda := 30.0
+	if ResourceLoader.exists(foto):
+		var t := TextureRect.new()
+		t.texture = load(foto)
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		t.set_anchors_preset(Control.PRESET_FULL_RECT)
+		t.offset_left = 6
+		t.offset_right = -6
+		t.offset_top = 6
+		t.offset_bottom = -legenda
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(t)
+	var l := _rotulo(b, texto, 17)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	l.offset_top = -legenda
+	l.offset_bottom = -3
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pai.add_child(b)
+	return b
+
+
+func _grade(pai: Node, colunas: int) -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = colunas
+	g.add_theme_constant_override("h_separation", 10)
+	g.add_theme_constant_override("v_separation", 10)
+	pai.add_child(g)
+	return g
+
+
+## Voltar a esquerda e seguir a direita.
+func _rodape(v: Node, frente: String, faz: Callable) -> Button:
+	var l := HBoxContainer.new()
+	v.add_child(l)
+	_botao(l, "Voltar", voltar)
+	var b := _botao(l, frente, faz)
+	b.add_theme_stylebox_override("normal", _caixa(Color("e2483d")))
+	b.add_theme_stylebox_override("hover", _caixa(Color("f0625a")))
+	return b
+
+
+func _medalhas(n: int) -> String:
+	return ["", "Bronze", "Prata", "Ouro"][n]
+
+
+func modos() -> void:
+	_abrir("modos", "inicio")
+	var v := _coluna(0, 900)
+	_titulo(v, "Escolha o modo")
+	var g := _grade(v, 2)
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for m: String in Modo.MODOS:
+		var info: Dictionary = Modo.MODOS[m]
+		var b := _botao(g, info.nome, func() -> void:
+			if m == "diario":
+				diario()
+				return
+			Ajustes.mudar("modo", m)
+			if m == "copa":
+				copas()
+			else:
+				mapas(), 104)
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.text = ""
+		var t := VBoxContainer.new()
+		t.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		t.offset_left = 16
+		t.offset_right = -16
+		t.alignment = BoxContainer.ALIGNMENT_CENTER
+		t.add_theme_constant_override("separation", 2)
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(t)
+		_rotulo(t, info.nome, 25).mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var d := _rotulo(t, info.texto, 16, Color("e4e8fa"))
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if m == Ajustes.ler("modo"):
 			b.grab_focus()
-	_botao(v, "Voltar", inicio)
+	_botao(v, "Voltar", voltar, 46)
+
+
+func _dificuldades(v: Node, refazer: Callable) -> void:
+	var l := HBoxContainer.new()
+	v.add_child(l)
+	_rotulo(l, "Rivais", 20)
+	for d: String in PilotoAuto.DIFICULDADES:
+		var b := _botao(l, PilotoAuto.DIFICULDADES[d].nome, func() -> void:
+			Ajustes.mudar("dificuldade", d)
+			refazer.call(), 42)
+		if d == Ajustes.ler("dificuldade"):
+			b.add_theme_stylebox_override("normal", _caixa(Color("e2483d")))
+
+
+func mapas() -> void:
+	_abrir("mapas", "modos")
+	var modo: String = Ajustes.ler("modo")
+	var v := _coluna(0, 960)
+	_titulo(v, "Escolha o mapa", Modo.MODOS[modo].nome)
+	var g := _grade(v, 3)
+	var chuva: bool = Ajustes.ler("chuva")
+	var escolhido: String = Ajustes.ler("pista")
+	for id: String in CatalogoPistas.PISTAS:
+		var ganhou := CatalogoPistas.medalha(id, Progresso.recorde(CatalogoPistas.chave(id, chuva)), chuva)
+		var nome: String = CatalogoPistas.PISTAS[id].nome
+		var b := _cartao(g, FOTOS % ("mapa_" + id), nome + ("   ● " + _medalhas(ganhou) if ganhou and modo == "tempo" else ""), Vector2(290, 168), id == escolhido, func() -> void:
+			if id == Ajustes.ler("pista"):
+				pilotos("mapas")
+				return
+			Ajustes.mudar("pista", id)
+			mapas())
+		if id == escolhido:
+			b.grab_focus()
+	var info: Dictionary = CatalogoPistas.PISTAS[escolhido]
+	var linha := "%s   Dificuldade %s" % [info.texto, "★".repeat(info.dificil) + "☆".repeat(3 - info.dificil)]
+	if modo == "tempo":
+		var r := Progresso.recorde(CatalogoPistas.chave(escolhido, chuva))
+		var m := CatalogoPistas.metas(escolhido, chuva)
+		linha += "\nMelhor: %s     Ouro %s   Prata %s   Bronze %s" % [Painel.relogio(r) if r > 0.0 else "ainda não", Painel.relogio(m[0]), Painel.relogio(m[1]), Painel.relogio(m[2])]
+	_rotulo(v, linha, 17, Color("e4e8fa"))
+	var l := HBoxContainer.new()
+	v.add_child(l)
+	_rotulo(l, "Tempo", 20)
+	for par: Array in [["Sol" if escolhido != "festa" else "Noite limpa", false], ["Chuva: escorrega e paga 25% a mais" if modo in ["bots", "eliminacao"] else "Chuva: pista escorregadia", true]]:
+		var b := _botao(l, par[0], func() -> void:
+			Ajustes.mudar("chuva", par[1])
+			mapas(), 42)
+		if par[1] == chuva:
+			b.add_theme_stylebox_override("normal", _caixa(Color("e2483d")))
+	if modo in ["bots", "eliminacao"]:
+		_dificuldades(v, mapas)
+	_rodape(v, "Escolher piloto", pilotos.bind("mapas"))
+
+
+func copas() -> void:
+	_abrir("copas", "modos")
+	var v := _coluna(0, 900)
+	_titulo(v, "Escolha a copa")
+	for id: String in ModoCopa.COPAS:
+		var c: Dictionary = ModoCopa.COPAS[id]
+		var t := Progresso.trofeu(id)
+		var b := _botao(v, "", func() -> void:
+			Ajustes.mudar("copa", id)
+			copas(), 92)
+		var x := VBoxContainer.new()
+		x.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		x.alignment = BoxContainer.ALIGNMENT_CENTER
+		x.add_theme_constant_override("separation", 2)
+		x.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(x)
+		for par: Array in [[c.nome + ("   ● Troféu de " + _medalhas(t).to_lower() if t else ""), 25, Color.WHITE], [", ".join(c.pistas.map(func(p: String) -> String: return CatalogoPistas.PISTAS[p].nome)), 15, Color("e4e8fa")]]:
+			var r := _rotulo(x, par[0], par[1], par[2])
+			r.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if id == Ajustes.ler("copa"):
+			b.add_theme_stylebox_override("normal", _caixa(Color("33306b"), AMARELO))
+			b.grab_focus()
+	_dificuldades(v, copas)
+	_rodape(v, "Escolher piloto", pilotos.bind("copas"))
+
+
+## Barras de velocidade, curva, freio e resistencia do conjunto escolhido.
+func _barras(v: Node) -> void:
+	var notas := CatalogoCarrinhos.notas(Oficina.meu_carrinho())
+	var g := _grade(v, 4)
+	for n: String in notas:
+		_rotulo(g, n, 16).custom_minimum_size.x = 100
+		var b := ProgressBar.new()
+		b.custom_minimum_size = Vector2(120, 14)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.show_percentage = false
+		b.max_value = 1.0
+		b.step = 0.01
+		b.value = notas[n]
+		for par: Array in [["fill", Color("ffcf3f")], ["background", Color(0, 0, 0, 0.45)]]:
+			var e := StyleBoxFlat.new()
+			e.bg_color = par[1]
+			e.set_corner_radius_all(5)
+			b.add_theme_stylebox_override(par[0], e)
+		g.add_child(b)
+
+
+func pilotos(volta := "inicio", olhando := "") -> void:
+	_abrir("pilotos", volta)
+	var atual := olhando if olhando != "" else Progresso.piloto()
+	espiou.emit(atual, Progresso.carro())
+	var v := _coluna(-1, 590)
+	_titulo(v, "Escolha o piloto")
+	var g := _grade(v, 4)
+	for id: String in CatalogoPilotos.PILOTOS:
+		var p: Dictionary = CatalogoPilotos.PILOTOS[id]
+		var b := _cartao(g, FOTOS % ("piloto_" + id), p.nome if Progresso.tem_piloto(id) else "%d moedas" % p.preco, Vector2(130, 150), id == atual, func() -> void:
+			if Progresso.tem_piloto(id):
+				if id == atual and volta != "inicio":
+					rolimas(volta)
+					return
+				Progresso.usar_piloto(id)
+			pilotos(volta, id))
+		if id == atual:
+			b.grab_focus()
+	var info: Dictionary = CatalogoPilotos.PILOTOS[atual]
+	_rotulo(v, info.nome, 26)
+	var t := _rotulo(v, info.texto, 17, Color("e4e8fa"))
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if not Progresso.tem_piloto(atual):
+		_comprar(v, info.preco, func() -> bool: return Progresso.usar_piloto(atual), pilotos.bind(volta, atual))
+		_botao(v, "Voltar", pilotos.bind(volta), 46)
+		return
+	_barras(v)
+	if volta == "inicio":
+		_botao(v, "Pronto", inicio)
+	else:
+		_rodape(v, "Escolher rolimã", rolimas.bind(volta))
+
+
+func rolimas(volta := "inicio", olhando := "") -> void:
+	# Voltar daqui leva a tela de piloto, que lembra de onde a escolha comecou
+	_abrir("rolimas", "inicio" if volta == "inicio" else "pilotos:" + volta)
+	var atual := olhando if olhando != "" else Progresso.carro()
+	espiou.emit(Progresso.piloto(), atual)
+	var v := _coluna(-1, 590)
+	_titulo(v, "Escolha o rolimã")
+	var g := _grade(v, 3)
+	for id: String in CatalogoCarrinhos.CARRINHOS:
+		var c: Dictionary = CatalogoCarrinhos.CARRINHOS[id]
+		var b := _cartao(g, FOTOS % ("carro_" + id), c.nome if Progresso.tem_carro(id) else "%d moedas" % c.preco, Vector2(176, 140), id == atual, func() -> void:
+			if Progresso.tem_carro(id):
+				if id == atual and volta != "inicio":
+					_largar()
+					return
+				Progresso.usar_carro(id)
+			rolimas(volta, id))
+		if id == atual:
+			b.grab_focus()
+	var info: Dictionary = CatalogoCarrinhos.CARRINHOS[atual]
+	_rotulo(v, info.nome, 26)
+	_rotulo(v, info.texto, 17, Color("e4e8fa"))
+	if not Progresso.tem_carro(atual):
+		_comprar(v, info.preco, func() -> bool: return Progresso.usar_carro(atual), rolimas.bind(volta, atual))
+		_botao(v, "Voltar", rolimas.bind(volta), 46)
+		return
+	_barras(v)
+	if volta == "inicio":
+		_botao(v, "Pronto", inicio)
+	else:
+		_rodape(v, "LARGAR!", _largar)
+
+
+func _comprar(v: Node, preco: int, compra: Callable, depois: Callable) -> void:
+	var b := _botao(v, "Liberar por %d moedas" % preco, func() -> void:
+		if compra.call():
+			Sons.tocar("moeda")
+			depois.call())
+	b.disabled = Progresso.moedas() < preco
+	if b.disabled:
+		b.text = "Faltam %d moedas" % (preco - Progresso.moedas())
+
+
+func _largar() -> void:
+	correr.emit(Ajustes.ler("modo"), "")
+
+
+func _diario_feito() -> bool:
+	return Progresso.recorde("diario_" + ModoDiario.hoje().data) > 0.0
+
+
+func diario() -> void:
+	_abrir("diario", "inicio")
+	var d := ModoDiario.hoje()
+	var data: PackedStringArray = d.data.split("-")
+	var v := _coluna(0, 720)
+	_titulo(v, "Desafio do dia", "%s/%s" % [data[2], data[1]])
+	var l := HBoxContainer.new()
+	l.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(l)
+	var ja := func() -> void: correr.emit("diario", "")
+	_cartao(l, FOTOS % ("mapa_" + d.pista), CatalogoPistas.PISTAS[d.pista].nome, Vector2(300, 176), false, ja)
+	_cartao(l, FOTOS % ("piloto_" + d.piloto), CatalogoPilotos.PILOTOS[d.piloto].nome, Vector2(150, 176), false, ja)
+	_cartao(l, FOTOS % ("carro_" + d.carro), CatalogoCarrinhos.CARRINHOS[d.carro].nome, Vector2(210, 176), false, ja)
+	var m := CatalogoPistas.metas(d.pista, d.chuva)
+	_rotulo(v, "Pista na chuva" if d.chuva else "Pista seca", 22)
+	_rotulo(v, "Ouro %s   Prata %s   Bronze %s" % [Painel.relogio(m[0]), Painel.relogio(m[1]), Painel.relogio(m[2])], 18, Color("e4e8fa"))
+	var r := Progresso.recorde("diario_" + d.data)
+	_rotulo(v, "Seu melhor hoje: " + Painel.relogio(r) if r > 0.0 else "Complete uma vez hoje e ganhe %d moedas. Pode tentar quantas vezes quiser." % ModoDiario.PREMIO, 18)
+	_rodape(v, "LARGAR!", ja).grab_focus()
 
 
 func oficina(foco := "rodas") -> void:
@@ -236,7 +553,7 @@ func ajustes(volta := "inicio", aba := "") -> void:
 			_regua(c, "Desfoque nas bordas", "desfoque", 0, 1)
 			_regua(c, "Tremor da câmera", "tremor", 0, 1)
 			_regua(c, "Nitidez 3D", "escala", 0.5, 1)
-			for par: Array in [["Sombras", "sombras"], ["Brilho suave", "brilho"], ["Correção de cor", "cores"], ["Neblina", "neblina"], ["Faíscas e poeira", "particulas"], ["Marcas na pista", "marcas"]]:
+			for par: Array in [["Sombras", "sombras"], ["Brilho suave", "brilho"], ["Correção de cor", "cores"], ["Neblina", "neblina"], ["Cenário distante", "longe"], ["Faíscas e poeira", "particulas"], ["Marcas na pista", "marcas"]]:
 				_chave(c, par[0], par[1])
 			if not OS.has_feature("mobile"):
 				_chave(c, "Tela cheia", "tela_cheia")
@@ -331,7 +648,7 @@ func pausa() -> void:
 func resultado(r: Dictionary) -> void:
 	_ultimo_resultado = r
 	_abrir("resultado")
-	var v := _coluna(0, 480)
+	var v := _coluna(0, 560)
 	_rotulo(v, r.titulo, 44, AMARELO).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if r.has("tempo"):
 		_rotulo(v, "Tempo: " + Painel.relogio(r.tempo), 22).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -344,14 +661,29 @@ func resultado(r: Dictionary) -> void:
 		_rotulo(h, "+%d" % l[1], 20, AMARELO)
 	_moedas(v)
 	if r.has("ordem") and r.ordem != "":
-		_rotulo(v, r.ordem, 16, Color("cfcbe0"))
-	_botao(v, "Correr de novo", func() -> void: recomecar.emit()).grab_focus()
-	_botao(v, "Menu", func() -> void: sair_da_corrida.emit())
+		var o := _rotulo(v, r.ordem, 16, Color("e4e8fa"))
+		o.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		o.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if r.has("proxima"):
+		_botao(v, "Próxima etapa: " + r.proxima, func() -> void: correr.emit("copa", "")).grab_focus()
+		_botao(v, "Desistir da copa", func() -> void: sair_da_corrida.emit())
+	elif r.get("sem_repetir", false):
+		_botao(v, "Menu", func() -> void: sair_da_corrida.emit()).grab_focus()
+	else:
+		_botao(v, "Correr de novo", func() -> void: recomecar.emit()).grab_focus()
+		_botao(v, "Menu", func() -> void: sair_da_corrida.emit())
 
 
 func voltar() -> void:
-	match _volta if tela != "pausa" else "continuar":
+	var destino := _volta if tela != "pausa" else "continuar"
+	if destino.begins_with("pilotos:"):
+		pilotos(destino.get_slice(":", 1))
+		return
+	match destino:
 		"inicio": inicio()
+		"modos": modos()
+		"mapas": mapas()
+		"copas": copas()
 		"pausa": pausa()
 		"continuar": continuar.emit()
 

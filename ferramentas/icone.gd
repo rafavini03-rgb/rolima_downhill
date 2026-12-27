@@ -32,14 +32,14 @@ func _rodar() -> void:
 		m.quad(Vector3(-1.75, 0.01, -8 + i * 1.8), Vector3(-1.5, 0.01, -8 + i * 1.8), Vector3(-1.5, 0.01, -7 + i * 1.8), Vector3(-1.75, 0.01, -7 + i * 1.8), Color("ffd23f"))
 	m.instancia(v).rotation_degrees.z = -9
 	var c := Carrinho.new()
-	c.dados = load("res://carrinho/tabua.tres")
+	c.dados = CatalogoCarrinhos.dados("tabua")
 	c.rumo = 0.0
 	c.normal = Vector3.UP.rotated(Vector3.BACK, deg_to_rad(-9))
 	c.estado = Carrinho.Estado.CORRENDO
 	c.inclinacao = 0.7
 	c.direcao = -0.6
 	v.add_child(c)
-	var vis := VisualCarrinho.new(c, Color("e23d3d"))
+	var vis := VisualCarrinho.new(c)
 	v.add_child(vis)
 	vis.saltar()
 	var cam := Camera3D.new()
