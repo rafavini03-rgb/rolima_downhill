@@ -23,6 +23,7 @@ Falta testar em celular real: FPS, toque com os dedos, inclinação do aparelho 
 | `testes/bots.gd` | Duas corridas de bots na dificuldade e pista pedidas (`medio serra --chuva`): todos precisam chegar |
 | `testes/descida.gd` | Tempo, velocidade e batidas de uma descida em qualquer pista. `--atalhos` entra em todos |
 | `testes/toque.gd` | Arranque e direção pelo toque |
+| `testes/toque_menu.gd` | Do menu à largada só com o dedo. Precisa de tela |
 | `testes/mapa.gd` | Trechos que se cruzam, e uma planta vista de cima |
 | `testes/fotos.gd`, `testes/desempenho.gd` | Fotos da tela e FPS. Precisam de tela |
 

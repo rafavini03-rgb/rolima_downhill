@@ -292,7 +292,7 @@ func mapas() -> void:
 	for id: String in CatalogoPistas.PISTAS:
 		var ganhou := CatalogoPistas.medalha(id, Progresso.recorde(CatalogoPistas.chave(id, chuva)), chuva)
 		var nome: String = CatalogoPistas.PISTAS[id].nome
-		var b := _cartao(g, FOTOS % ("mapa_" + id), nome + ("   ● " + _medalhas(ganhou) if ganhou and modo == "tempo" else ""), Vector2(290, 168), id == escolhido, func() -> void:
+		var b := _cartao(g, FOTOS % ("mapa_" + id), nome + ("   ● " + _medalhas(ganhou) if ganhou and modo == "tempo" else ""), Vector2(301, 168), id == escolhido, func() -> void:
 			if id == Ajustes.ler("pista"):
 				pilotos("mapas")
 				return
@@ -309,7 +309,7 @@ func mapas() -> void:
 	_rotulo(v, linha, 17, Color("e4e8fa"))
 	var l := HBoxContainer.new()
 	v.add_child(l)
-	_rotulo(l, "Tempo", 20)
+	_rotulo(l, "Clima", 20)
 	for par: Array in [["Sol" if escolhido != "festa" else "Noite limpa", false], ["Chuva: escorrega e paga 25% a mais" if modo in ["bots", "eliminacao"] else "Chuva: pista escorregadia", true]]:
 		var b := _botao(l, par[0], func() -> void:
 			Ajustes.mudar("chuva", par[1])
