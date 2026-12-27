@@ -1,57 +1,55 @@
 extends SceneTree
-## Desce a pista de teste sem tela e mede a fisica.
-## godot --headless --fixed-fps 60 --path . --script res://testes/descida.gd
-## Depois de um -- da para passar a ousadia, e rodar varias ao mesmo tempo: -- 0.7
+## Desce uma pista sem tela e mede a fisica.
+## godot --headless --fixed-fps 60 --path . --script res://testes/descida.gd -- 0.95 [--atalhos] [--teste]
+## Cada numero e uma ousadia. --teste usa a pista de teste, --atalhos entra em todos.
 
 func _init() -> void:
 	_rodar.call_deferred()
 
 
 func _rodar() -> void:
+	var args := OS.get_cmdline_user_args()
 	var falhas := 0
-	var pedidas := Array(OS.get_cmdline_user_args()).map(func(a: String) -> float: return a.to_float())
-	for ousadia: float in (pedidas if pedidas else [0.7, 0.92, 1.1]):
-		var r := Corrida.new(PistaTeste.new())
+	var pedidas := Array(args).filter(func(a: String) -> bool: return a.is_valid_float())
+	for texto: String in (pedidas if pedidas else ["0.7", "0.95"]):
+		var pista: Pista = PistaTeste.new() if args.has("--teste") else CatalogoPistas.criar("ladeira")
+		var r := Corrida.new(pista)
 		root.add_child(r)
-		var auto: Array = [null]
-		var ler := func() -> Comando:
-			var c: Comando = auto[0].ler()
-			c.empurrar = r.relogio > -0.02
-			return c
-		# O carrinho so existe depois de entrar, e o piloto precisa dele
-		var vazio := Comando.new()
-		var p := r.entrar(load("res://carrinho/tabua.tres"), func() -> Comando: return vazio if auto[0] == null else ler.call(), Color.RED)
+		var p := r.entrar("Piloto", load("res://carrinho/tabua.tres"), Color.RED, 0.0, false)
 		var k: Carrinho = p.carrinho
-		auto[0] = PilotoAuto.new(k)
-		auto[0].ousadia = ousadia
-		auto[0].desvios = PistaTeste.LINHA
-		var n := {"bateu": 0, "tombou": 0, "raspou": 0, "pousou": 0}
-		k.bateu.connect(func(f: float, _q: Vector3) -> void:
-			n.bateu += 1
-			print("   batida %.1f no metro %d" % [f, k.progresso]))
+		var auto := PilotoAuto.new(k, 1)
+		auto.ousadia = texto.to_float()
+		auto.forcar_atalhos(args.has("--atalhos"))
+		p.ler = func() -> Comando: return auto.ler(r.relogio)
+		if pedidas.size() < 2:
+			for a in pista.atalhos:
+				print("atalho %s: %d m, solto de %d a %d, economiza %d m, desce %.0f%%" % [a.nome, a.linha.comprimento, a.solto_de, a.solto_ate, a.economia(), 100.0 * (a.linha.pontos[0].y - a.linha.pontos[-1].y) / a.linha.comprimento])
+		var n := {"tombou": 0, "raspou": 0, "tropecou": 0}
+		k.bateu.connect(func(f: float, _q: Vector3) -> void: print("   batida %.1f no metro %d%s" % [f, k.metro, " de " + k.atalho.nome if k.atalho else ""]))
 		k.tombou.connect(func() -> void: n.tombou += 1)
 		k.raspou.connect(func() -> void: n.raspou += 1)
+		k.tropecou.connect(func(_o: StringName) -> void: n.tropecou += 1)
 		k.pousou.connect(func(f: float) -> void:
-			n.pousou += 1
-			print("   pouso %.1f no metro %d" % [f, k.progresso]))
+			if f > 6.0:
+				print("   pouso %.1f no metro %d%s" % [f, k.metro, " de " + k.atalho.nome if k.atalho else ""]))
 		var maxima := 0.0
 		var marcas := ""
-		var prox := 50
-		var no_ar := 0.0
-		while p.fim < 0.0 and r.relogio < 150.0:
+		var prox := 100
+		var passou := {}
+		while p.fim < 0.0 and r.relogio < 180.0:
 			await physics_frame
 			maxima = maxf(maxima, k.rapidez())
-			if not k.no_chao():
-				no_ar += 1.0 / 60.0
+			if k.atalho:
+				passou[k.atalho.nome] = true
 			if k.progresso > prox:
 				marcas += " %d:%d" % [prox, k.rapidez() * 3.6]
-				prox += 50
-		print("ousadia %.2f tempo %.2f max %.0f km/h ar %.1fs chinelo %.0f%% pecas %d %s" % [ousadia, p.fim, maxima * 3.6, no_ar, 100 - k.desgaste * 100, k.pecas_perdidas, n])
+				prox += 100
+		print("ousadia %s tempo %.2f max %.0f km/h chinelo %.0f%% pecas %d %s atalhos %s" % [texto, p.fim, maxima * 3.6, 100 - k.desgaste * 100, k.pecas_perdidas, n, passou.keys()])
 		print("   km/h por metro:", marcas)
-		if p.fim < 0.0:
+		if p.fim < 0.0 or (args.has("--atalhos") and passou.size() < pista.atalhos.size()):
 			falhas += 1
 		r.reiniciar()
-		if k.progresso != r.pista.metro_largada or k.rapidez() > 0.0 or k.desgaste > 0.0:
+		if k.metro != pista.metro_largada or k.rapidez() > 0.0 or k.desgaste > 0.0 or k.atalho:
 			falhas += 1
 			print("FALHA: reinicio")
 		r.queue_free()

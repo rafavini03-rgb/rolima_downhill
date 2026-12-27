@@ -1,6 +1,6 @@
 extends SceneTree
 ## Toca na hora do JA e segura um lado: tem de sair com o arranque perfeito e nunca virar para tras.
-## godot --headless --fixed-fps 60 --path . --script res://testes/toque.gd -- --toque
+## godot --headless --fixed-fps 60 --path . --script res://testes/toque.gd -- --toque --modo=tempo
 
 func _init() -> void:
 	_rodar.call_deferred()
@@ -17,7 +17,7 @@ func _rodar() -> void:
 	var jogo: Node = load("res://principal.tscn").instantiate()
 	root.add_child(jogo)
 	var visto := {"arranque": -1, "desvio": 0.0}
-	jogo.corrida.arrancou.connect(func(q: int) -> void: visto.arranque = q)
+	jogo.corrida.arrancou.connect(func(_p: Dictionary, q: int) -> void: visto.arranque = q)
 	var falhas := 0
 	for x: float in [900.0, 200.0]:
 		while jogo.corrida.relogio < -0.03:

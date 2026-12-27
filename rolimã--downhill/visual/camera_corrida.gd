@@ -5,6 +5,9 @@ extends Camera3D
 var alvo: VisualCarrinho
 ## 0 desliga o tremor.
 var tremor_maximo := 1.0
+## No menu a camera so passeia em volta do carrinho.
+var passeio := false
+var _volta := 0.6
 
 var _rumo := 0.0
 var _tremor := 0.0
@@ -14,6 +17,8 @@ var _altura := 0.0
 
 func seguir(v: VisualCarrinho) -> void:
 	alvo = v
+	tremor_maximo = Ajustes.ler("tremor")
+	v.carrinho.tropecou.connect(func(_o: StringName) -> void: tremer(0.22))
 	v.carrinho.bateu.connect(func(f: float, _p: Vector3) -> void: tremer(f * 0.06))
 	v.carrinho.pousou.connect(func(f: float) -> void: tremer(f * 0.03))
 	saltar()
@@ -35,6 +40,17 @@ func _process(dt: float) -> void:
 	if alvo == null:
 		return
 	var c := alvo.carrinho
+	if passeio:
+		_volta += dt * 0.16
+		var centro := c.global_position + Vector3.UP * 0.55
+		var frente := c.rumo + PI + 0.9 * sin(_volta)
+		global_position = centro + Vector3(-sin(frente), 0.34, -cos(frente)) * 3.1
+		look_at(centro)
+		# O menu fica do lado esquerdo, e o carrinho aparece no direito
+		h_offset = -0.95
+		fov = 56.0
+		return
+	h_offset = 0.0
 	var v := c.rapidez()
 	var rapido := clampf(v / 30.0, 0.0, 1.0)
 	# Entre para onde o carrinho aponta e para onde ele anda, para a derrapagem aparecer

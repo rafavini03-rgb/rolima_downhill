@@ -4,6 +4,8 @@ extends Node3D
 
 var carrinho: Carrinho
 var cor := Color("e23d3d")
+var camisa := Color("f7d038")
+var _fantasma := false
 
 var _de := Transform3D.IDENTITY
 var _ate := Transform3D.IDENTITY
@@ -23,15 +25,30 @@ var _quique := 0.0
 var _giro := 0.0
 
 
-func _init(c: Carrinho, cor_tabua: Color) -> void:
+func _init(c: Carrinho, cor_tabua: Color, cor_camisa := Color("f7d038")) -> void:
 	carrinho = c
 	cor = cor_tabua
+	camisa = cor_camisa
 	add_child(_corpo)
 	_montar_tabua()
 	_montar_piloto()
 	_montar_efeitos()
 	c.tombou.connect(func() -> void: _giro = 0.0)
 	c.pousou.connect(func(f: float) -> void: _quique = minf(f * 0.02, 0.16))
+	c.tropecou.connect(func(_o: StringName) -> void: _quique = 0.14)
+
+
+## Transparente, sem sombra e sem efeitos.
+func virar_fantasma() -> void:
+	_fantasma = true
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(0.65, 0.92, 1.0, 0.34)
+	for n: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		n.material_override = m
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _parte(pai: Node3D, tam: Vector3, pos: Vector3, c: Color, topo := 1.0) -> void:
@@ -65,7 +82,6 @@ func _montar_tabua() -> void:
 
 func _montar_piloto() -> void:
 	var pele := Color("9c6239")
-	var camisa := Color("f7d038")
 	var short := Color("2f6fd0")
 	_piloto.position = Vector3(0, 0.26, 0.3)
 	_corpo.add_child(_piloto)
@@ -141,7 +157,6 @@ func saltar() -> void:
 	_base = _ate.basis
 	_quique = 0.0
 	for f in _faiscas:
-		f.restart()
 		f.emitting = false
 
 
@@ -160,7 +175,7 @@ func _process(dt: float) -> void:
 	var c := carrinho
 	var v := c.rapidez()
 	_quique = move_toward(_quique, 0.0, 0.6 * dt)
-	var treme := clampf(v / 30.0, 0.0, 1.0) * 0.006 if c.no_chao() else 0.0
+	var treme := clampf(v / 30.0, 0.0, 1.0) * (0.03 if c.piso == &"escada" else 0.006) if c.no_chao() else 0.0
 	_corpo.position.y = randf_range(-treme, treme) - _quique * 0.3
 	_corpo.rotation.z = -c.inclinacao * 0.05 - c.pecas_perdidas * 0.03
 	_eixo.rotation.y = -c.direcao * 0.38
@@ -171,7 +186,7 @@ func _process(dt: float) -> void:
 		_animar_tombo(c.tempo_tombo)
 	else:
 		_animar_pilotando(dt)
-	var correndo := c.estado == Carrinho.Estado.CORRENDO and c.no_chao()
+	var correndo: bool = c.estado == Carrinho.Estado.CORRENDO and c.no_chao() and not _fantasma and Ajustes.ler("particulas")
 	var forca := maxf(c.derrapagem, absf(c.direcao) * clampf((v - 12.0) / 12.0, 0.0, 0.8))
 	for i in 2:
 		# As rodas de fora da curva carregam o peso e soltam faisca

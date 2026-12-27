@@ -2,14 +2,19 @@ class_name Ambiente
 extends Node3D
 ## Sol, ceu, neblina, brilho e correcao de cor. Cada mapa pode trocar as cores.
 
-func _init(leve := false) -> void:
+var _sol: DirectionalLight3D
+var _amb: Environment
+
+
+func _init() -> void:
+	var leve := OS.has_feature("mobile")
 	var sol := DirectionalLight3D.new()
 	sol.rotation_degrees = Vector3(-48, -38, 0)
 	sol.light_color = Color("fff0d0")
 	sol.light_energy = 0.85
 	sol.shadow_enabled = true
-	sol.shadow_bias = 0.08
-	sol.shadow_normal_bias = 3.0
+	sol.shadow_bias = 0.16 if leve else 0.08
+	sol.shadow_normal_bias = 5.0 if leve else 3.0
 	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if leve else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sol.directional_shadow_max_distance = 45.0 if leve else 90.0
 	add_child(sol)
@@ -33,7 +38,7 @@ func _init(leve := false) -> void:
 	e.fog_depth_end = 420.0
 	e.fog_density = 0.6
 	e.fog_sky_affect = 0.0
-	e.glow_enabled = not leve
+	e.glow_enabled = true
 	e.glow_intensity = 0.35
 	e.glow_bloom = 0.05
 	e.glow_hdr_threshold = 1.0
@@ -43,3 +48,13 @@ func _init(leve := false) -> void:
 	var w := WorldEnvironment.new()
 	w.environment = e
 	add_child(w)
+	_sol = sol
+	_amb = e
+	Ajustes.ouvir(_aplicar)
+
+
+func _aplicar() -> void:
+	_sol.shadow_enabled = Ajustes.ler("sombras")
+	_amb.glow_enabled = Ajustes.ler("brilho")
+	_amb.adjustment_enabled = Ajustes.ler("cores")
+	_amb.fog_enabled = Ajustes.ler("neblina")
